@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { toMinor } from '@/lib/money.mjs';
 import { parseBusinessDay } from '@/lib/orders/dates.mjs';
 import { PAYMENT_METHODS } from '@/lib/payments.mjs';
-import { MAX_MANUAL_DISCOUNT, MAX_MANUAL_DISCOUNT_MINOR } from '@/lib/promotions/manual-discount.mjs';
+import { MAX_MANUAL_DISCOUNT, MAX_MANUAL_DISCOUNT_MINOR, MAX_MANUAL_DISCOUNT_PERCENT, MAX_MANUAL_DISCOUNT_PERCENT_H, toPercentH } from '@/lib/promotions/manual-discount.mjs';
 
 /** Money from a form/JSON: string or number, max 2 decimals, never negative. Output is integer paisa. */
 const money = (label) =>
@@ -31,9 +31,17 @@ export const createOrderSchema = z.object({
   amountReceived: money('Amount received').default('0'), // older screens still send one cash amount: it becomes one cash payment
   // Special discount in rupees (optional). Never negative (money() rejects a minus sign); the bill-based limit is checked by createOrder.
   discount: money('Discount').refine((v) => v <= MAX_MANUAL_DISCOUNT_MINOR, `Discount cannot be more than Rs ${MAX_MANUAL_DISCOUNT}.`).default('0'),
-}).transform(({ amountReceived, payments, discount, ...rest }) => ({
+  // Special discount as a PERCENTAGE (optional, e.g. "10"). The server works out the amount from the real bill. When given, it is used instead of `discount`.
+  discountPercent: z.union([z.string(), z.number()]).transform((v, ctx) => {
+    try { return toPercentH(v === '' ? 0 : v); } catch {
+      ctx.addIssue({ code: 'custom', message: 'Discount percentage must be a valid number (at most 2 decimals).' });
+      return z.NEVER;
+    }
+  }).refine((v) => v <= MAX_MANUAL_DISCOUNT_PERCENT_H, `Discount cannot be more than ${MAX_MANUAL_DISCOUNT_PERCENT}%.`).default('0'),
+}).transform(({ amountReceived, payments, discount, discountPercent, ...rest }) => ({
   ...rest,
   manualDiscountMinor: discount,
+  manualDiscountPercentH: discountPercent,
   payments: payments ?? (amountReceived > 0 ? [{ method: 'CASH', amountMinor: amountReceived, reference: null }] : []),
 }));
 
