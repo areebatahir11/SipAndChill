@@ -34,6 +34,7 @@ const toOrder = (o) => ({
   subtotal: dec(o.subtotal),
   discount: dec(o.discount),
   discountLabel: o.discountLabel ?? null,
+  remarks: o.remarks ?? null,
   total: dec(o.total),
   amountPaid: dec(o.amountPaid),
   outstanding: fromMinor(Math.max(toMinor(dec(o.total)) - toMinor(dec(o.amountPaid)), 0)),
@@ -261,6 +262,19 @@ export async function listOrders(auth, { page = 1, filter = 'all', q = '', date 
 
 export async function getOrder(auth, id) {
   return toOrder(await findOrder(auth, id));
+}
+
+/**
+ * Saves the remarks of one order (null clears them). Same tenant + cashier scope as viewing the order.
+ * Changes ONLY the remarks column: totals, payments, stock and printing are never touched.
+ */
+export async function updateOrderRemarks(auth, id, remarks) {
+  const before = await findOrder(auth, id);
+  if ((before.remarks ?? null) === remarks) return toOrder(before); // nothing changed: no write, no audit noise
+  const done = await prisma.order.updateMany({ where: { id, ...scope(auth) }, data: { remarks } });
+  if (done.count === 0) throw new HttpError(404, 'Order not found.', 'NOT_FOUND');
+  await audit({ tenantId: auth.tenantId, userId: auth.user.id, action: 'order.remarks_updated', entity: 'Order', entityId: id, metadata: { orderNo: before.dailyNo, remarks } });
+  return getOrder(auth, id);
 }
 
 // ---------------------------------------------------------------------------

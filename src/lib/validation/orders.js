@@ -53,6 +53,12 @@ export const paymentSchema = z.object({
   payments: payments ?? (amountReceived > 0 ? [{ method: 'CASH', amountMinor: amountReceived, reference: null }] : []),
 })).refine((v) => v.payments.length > 0, { message: 'Enter the amount received.', path: ['payments'] });
 
+/** Remarks on an order: trimmed, at most 300 characters. Blank clears them (stored as null). */
+export const MAX_REMARKS = 300;
+export const remarksSchema = z.object({
+  remarks: z.string({ invalid_type_error: 'Remarks must be text.' }).trim().max(MAX_REMARKS, `Remarks can be at most ${MAX_REMARKS} characters.`).transform((v) => v || null),
+});
+
 export const cancelOrderSchema = z.object({
   reason: z.string().trim().min(3, 'Please give a short reason.').max(200),
   restock: z.boolean().default(false),

@@ -4,7 +4,7 @@ export { default as Alert } from './Alert';
 export { default as Modal } from './Modal';
 export { default as Pill } from './Pill';
 export { default as PageHeader } from './PageHeader';
-export { Input, Select, Field, Form } from './Field';
+export { Input, Select, Textarea, Field, Form } from './Field';
 export { DataTable, Td } from './DataTable';
 export { default as ConfirmDialog } from './ConfirmDialog';
 export { default as StatCard } from './StatCard';
