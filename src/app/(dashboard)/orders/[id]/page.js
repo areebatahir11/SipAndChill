@@ -11,6 +11,7 @@ import PrintStatusPill from '@/features/printing/PrintStatusPill';
 import { dateTime, money } from '@/lib/format';
 import { dayLabel } from '@/lib/orders/dates.mjs';
 import { methodLabel } from '@/lib/payments.mjs';
+import { hasSpecialDiscount } from '@/lib/promotions/manual-discount.mjs';
 
 export default async function OrderDetailPage({ params }) {
   const auth = await requirePage(P.ORDERS_VIEW);
@@ -25,7 +26,7 @@ export default async function OrderDetailPage({ params }) {
       <PageHeader title={`Order #${order.orderNo} · ${dayLabel(order.businessDate)}`} sub={`${dateTime(order.createdAt)} · Cashier: ${order.cashierName}`}>
         <OrderStatusPills order={order} />
         {has(P.RECEIPTS_PRINT) && <PrintStatusPill status={order.printStatus} attempts={order.printAttempts} />}
-        <OrderActions orderId={order.id} outstanding={order.outstanding} canPay={open && order.paymentStatus !== 'PAID' && has(P.PAYMENTS_RECORD)} canCancel={open && has(P.ORDERS_CANCEL)} canPrint={has(P.RECEIPTS_PRINT)} />
+        <OrderActions orderId={order.id} outstanding={order.outstanding} canPay={open && order.paymentStatus !== 'PAID' && has(P.PAYMENTS_RECORD)} canDiscount={open && order.paymentStatus === 'UNPAID' && Number(order.amountPaid) === 0 && !hasSpecialDiscount(order.discountLabel) && has(P.ORDERS_CREATE)} canCancel={open && has(P.ORDERS_CANCEL)} canPrint={has(P.RECEIPTS_PRINT)} />
       </PageHeader>
 
       {order.status === 'CANCELLED' && <Card className="mb-4 border-graphite"><b>Cancelled</b> on {dateTime(order.cancelledAt)}. Reason: {order.cancelReason}</Card>}
