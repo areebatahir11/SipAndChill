@@ -3,6 +3,8 @@ const inputClass =
 
 export const Input = ({ className = '', ...props }) => <input className={`${inputClass} ${className}`} {...props} />;
 
+export const Textarea = ({ className = '', ...props }) => <textarea className={`${inputClass} ${className}`} {...props} />;
+
 export const Select = ({ className = '', children, ...props }) => (
   <select className={`${inputClass} ${className}`} {...props}>{children}</select>
 );

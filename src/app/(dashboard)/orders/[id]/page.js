@@ -6,6 +6,7 @@ import { getOrder } from '@/modules/orders/service';
 import { Card, DataTable, PageHeader, Td } from '@/components/ui';
 import { OrderStatusPills } from '@/features/orders/OrderStatusPills';
 import OrderActions from '@/features/orders/OrderActions';
+import OrderRemarks from '@/features/orders/OrderRemarks';
 import PrintStatusPill from '@/features/printing/PrintStatusPill';
 import { dateTime, money } from '@/lib/format';
 import { dayLabel } from '@/lib/orders/dates.mjs';
@@ -45,20 +46,21 @@ export default async function OrderDetailPage({ params }) {
             <L k="Collected" v={money(order.amountPaid)} />
             <L k="Outstanding Amount" v={order.status === 'CANCELLED' ? '—' : money(order.outstanding)} />
           </dl>
-        </Card>
-        <Card>
-          <h2 className="mb-2 text-lg font-semibold">Payments</h2>
-          {order.payments.length === 0 ? <p className="text-graphite">No payment recorded.</p> : (
-            <ul className="grid gap-2">
-              {order.payments.map((p) => (
-                <li key={p.id} className="flex justify-between gap-3 border-b border-blush pb-2 last:border-0">
-                  <span>{dateTime(p.createdAt)}<br /><small className="text-graphite">{methodLabel(p.method)}{p.reference ? ` · ID ${p.reference}` : ''}{p.method === 'CASH' ? ` · received ${money(p.amountReceived)}` : ''}</small></span>
-                  <span className="text-right"><b>{money(p.amountApplied)}</b>{p.method === 'CASH' && <><br /><small className="text-graphite">change {money(p.changeReturned)}</small></>}</span>
-                </li>
-              ))}
-            </ul>
+          {order.payments.length > 0 && (
+            <div className="mt-4 border-t border-blush pt-3">
+              <h3 className="mb-2 text-sm font-semibold text-graphite">Payments</h3>
+              <ul className="grid gap-2">
+                {order.payments.map((p) => (
+                  <li key={p.id} className="flex justify-between gap-3 border-b border-blush pb-2 last:border-0">
+                    <span>{dateTime(p.createdAt)}<br /><small className="text-graphite">{methodLabel(p.method)}{p.reference ? ` · ID ${p.reference}` : ''}{p.method === 'CASH' ? ` · received ${money(p.amountReceived)}` : ''}</small></span>
+                    <span className="text-right"><b>{money(p.amountApplied)}</b>{p.method === 'CASH' && <><br /><small className="text-graphite">change {money(p.changeReturned)}</small></>}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </Card>
+        <OrderRemarks orderId={order.id} remarks={order.remarks} canEdit={has(P.ORDERS_CREATE)} />
       </div>
     </>
   );
