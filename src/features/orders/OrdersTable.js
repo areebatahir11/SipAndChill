@@ -22,7 +22,7 @@ function DayHeading({ day, summary, span }) {
 
 /** Orders grouped under a heading per business day. `days` = per-day totals from listOrders. */
 export default function OrdersTable({ orders, days, canPrint, emptyText }) {
-  const head = ['Order', 'Date & time', 'Cashier', 'Total', 'Paid', 'Status', ...(canPrint ? ['Receipt'] : []), ''];
+  const head = ['Order', 'Date & time', 'Cashier', 'Total', 'Paid', 'Status', 'Remarks', ...(canPrint ? ['Receipt'] : []), ''];
   return (
     <DataTable head={head} emptyText={orders.length ? undefined : emptyText}>
       {orders.map((o, i) => (
@@ -46,6 +46,7 @@ function OrderRows({ o, first, days, canPrint, span }) {
         </Td>
         <Td>{money(o.amountPaid)}</Td>
         <Td><OrderStatusPills order={o} /></Td>
+        <Td><div className="line-clamp-2 max-w-56 whitespace-pre-wrap break-words text-sm" title={o.remarks ?? undefined}>{o.remarks || <span className="text-graphite">—</span>}</div></Td>
         {canPrint && <Td><PrintStatusPill status={o.printStatus} attempts={o.printAttempts} /></Td>}
         <Td className="text-right">
           <div className="flex flex-wrap items-center justify-end gap-3">
