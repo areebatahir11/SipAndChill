@@ -20,7 +20,7 @@ import ProductThumb from '@/features/products/ProductThumb';
 import PromoBanner from '@/features/promotions/PromoBanner';
 import usePromotion from '@/features/promotions/usePromotion';
 import { orderDiscountMinor } from '@/lib/promotions/promotions.mjs';
-import { MAX_MANUAL_DISCOUNT, parseManualDiscount } from '@/lib/promotions/manual-discount.mjs';
+import { MAX_MANUAL_DISCOUNT_PERCENT, parseManualDiscountPercent, percentText } from '@/lib/promotions/manual-discount.mjs';
 
 /** crypto.randomUUID needs HTTPS; a tablet on the shop's local network may use plain http. */
 function newRequestId() {
@@ -47,7 +47,7 @@ export default function PosCounter({ shopPaper = 80 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(null); // confirmed order, shown in the success dialog
-  const [discountText, setDiscountText] = useState(''); // special discount in rupees typed by the cashier (blank = none)
+  const [discountText, setDiscountText] = useState(''); // special discount in PERCENT typed by the cashier (blank = none)
   const [sheet, setSheet] = useState(false); // phones/tablets: the order slides up from the bottom bar
   const promo = usePromotion(menu?.promotion ?? null);
   const printerState = usePrinter();
@@ -96,8 +96,8 @@ export default function PosCounter({ shopPaper = 80 }) {
     const lines = cart.map((l) => ({ unitPriceMinor: l.priceMinor, quantity: l.qty }));
     const promoDiscountMinor = orderDiscountMinor(lines, promo.percent);
     const subtotalMinor = lines.reduce((s, l) => s + l.unitPriceMinor * l.quantity, 0);
-    const manual = parseManualDiscount(discountText, subtotalMinor - promoDiscountMinor); // an invalid amount counts as 0 and blocks Confirm
-    return { ...calcOrder(lines, promoDiscountMinor + manual.minor), promoDiscountMinor, manualMinor: manual.minor, discountError: manual.error };
+    const manual = parseManualDiscountPercent(discountText, subtotalMinor - promoDiscountMinor); // an invalid percentage counts as 0 and blocks Confirm
+    return { ...calcOrder(lines, promoDiscountMinor + manual.minor), promoDiscountMinor, manualMinor: manual.minor, manualPercentH: manual.percentH, discountError: manual.error };
   }, [cart, promo.percent, discountText]);
   // Preview of the payment (change, outstanding, status) and the rows to send. The server re-checks every rule when the order is saved.
   const payRes = useMemo(() => (canPay ? readPayForm(payForm, totals.totalMinor) : { payments: [], pay: null, error: '' }), [canPay, payForm, totals.totalMinor]);
@@ -114,7 +114,7 @@ export default function PosCounter({ shopPaper = 80 }) {
     try {
       const { order } = await api('/api/orders', {
         method: 'POST',
-        body: { clientRequestId: requestId.current, items: cart.map((l) => ({ productId: l.productId, quantity: l.qty })), payments: canPay ? payloadOf(payRes.payments) : [], ...(totals.manualMinor > 0 ? { discount: fromMinor(totals.manualMinor) } : {}) },
+        body: { clientRequestId: requestId.current, items: cart.map((l) => ({ productId: l.productId, quantity: l.qty })), payments: canPay ? payloadOf(payRes.payments) : [], ...(totals.manualMinor > 0 ? { discountPercent: percentText(totals.manualPercentH) } : {}) },
       });
       setDone({ order }); // figures shown come from the saved order, so a retried (duplicate) request still shows the truth
       // Receipt printer connected on this counter: print straight away (silent, no dialog). A failure never blocks the sale.
@@ -172,7 +172,7 @@ export default function PosCounter({ shopPaper = 80 }) {
       <dl className="mt-4 grid gap-2 border-t border-slate pt-4">
         <Row label="Subtotal" value={money(fromMinor(totals.subtotalMinor))} />
         {totals.promoDiscountMinor > 0 && <Row label={`Discount (${promo.promotion.short})`} value={`− ${money(fromMinor(totals.promoDiscountMinor))}`} />}
-        {totals.manualMinor > 0 && <Row label="Special discount" value={`− ${money(fromMinor(totals.manualMinor))}`} />}
+        {totals.manualMinor > 0 && <Row label={`Special discount (${percentText(totals.manualPercentH)}%)`} value={`− ${money(fromMinor(totals.manualMinor))}`} />}
         <div className="flex items-end justify-between gap-3 rounded-2xl bg-rose px-4 py-3 text-night">
           <dt className="font-semibold">Order Total</dt>
           <dd className="text-right">
@@ -186,15 +186,15 @@ export default function PosCounter({ shopPaper = 80 }) {
         <div className="mt-4 rounded-2xl border border-dashed border-sand/40 bg-slate/50 p-3.5">
           <label htmlFor="special-discount" className="flex items-center gap-2 text-sm font-semibold text-white"><span aria-hidden>🎁</span>Special discount <span className="font-normal text-sand/70">(regular customer)</span></label>
           <div className="mt-2 flex items-center gap-2">
-            <span className="rounded-xl bg-night px-3 py-2.5 text-sm font-bold text-sand">Rs</span>
-            <input id="special-discount" type="text" inputMode="decimal" autoComplete="off" maxLength={7} placeholder="0" value={discountText}
+            <span className="rounded-xl bg-night px-3 py-2.5 text-sm font-bold text-sand">%</span>
+            <input id="special-discount" type="text" inputMode="decimal" autoComplete="off" maxLength={6} placeholder="0" value={discountText}
               aria-invalid={Boolean(totals.discountError)} aria-describedby="special-discount-help"
-              onChange={(e) => { const v = e.target.value; if (/^\d{0,4}(\.\d{0,2})?$/.test(v)) setDiscountText(v); }}
+              onChange={(e) => { const v = e.target.value; if (/^\d{0,3}(\.\d{0,2})?$/.test(v)) setDiscountText(v); }}
               className="min-w-0 flex-1 rounded-xl border-2 border-transparent bg-white px-3 py-2.5 text-lg font-bold text-night placeholder:text-graphite/50 focus:border-rose focus:outline-none aria-[invalid=true]:border-rose" />
             {discountText && <button type="button" onClick={() => setDiscountText('')} className="cursor-pointer rounded-full px-2 text-sm text-sand/80 hover:text-white" aria-label="Remove special discount">✕</button>}
           </div>
           <p id="special-discount-help" role={totals.discountError ? 'alert' : undefined} className={`mt-1.5 text-[13px] ${totals.discountError ? 'font-semibold text-rose' : 'text-sand/70'}`}>
-            {totals.discountError || `Amount to take off the bill, e.g. 100. Up to Rs ${MAX_MANUAL_DISCOUNT}.`}
+            {totals.discountError || `Percentage to take off the bill, e.g. 10. Up to ${MAX_MANUAL_DISCOUNT_PERCENT}%.`}
           </p>
         </div>
       )}

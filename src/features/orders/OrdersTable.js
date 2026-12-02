@@ -41,7 +41,7 @@ function OrderRows({ o, first, days, canPrint, span }) {
         <Td>{dateTime(o.createdAt)}</Td>
         <Td>{o.cashierName}</Td>
         <Td>
-          {Number(o.discount) > 0 && <div className="text-xs font-semibold leading-none text-graphite" title={o.discountLabel ?? 'Discount'}>− {money(o.discount)}</div>}
+          {Number(o.discount) > 0 && <div className="text-xs font-semibold leading-none text-graphite" title={o.discountLabel ?? 'Discount'}>− {money(o.discount)}{o.discountLabel ? ` · ${o.discountLabel}` : ''}</div>}
           <span className="whitespace-nowrap">{money(o.total)}{Number(o.discount) > 0 && <> <Pill tone="neutral">Discounted</Pill></>}</span>
         </Td>
         <Td>{money(o.amountPaid)}</Td>
