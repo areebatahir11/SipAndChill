@@ -70,7 +70,11 @@ export async function applyMenuImport(admin, tenantId, bytes, expectedSlug) {
       const created = plan.rows.filter((r) => r.status === 'new');
       if (created.length) await tx.product.createMany({ data: created.map((r) => ({ tenantId, name: r.name, price: r.price, description: r.description, categoryId: categoryOf(r) })) });
       const updated = plan.rows.filter((r) => r.status === 'update');
-      for (const r of updated) await tx.product.update({ where: { id: r.productId }, data: { price: r.price, ...(r.category ? { categoryId: categoryOf(r) } : {}), ...(r.description ? { description: r.description } : {}) } });
+      for (const r of updated) {
+        // tenantId in the WHERE as well: even a wrong id could never change another client's item (count 0 -> the whole import rolls back).
+        const done = await tx.product.updateMany({ where: { id: r.productId, tenantId }, data: { price: r.price, ...(r.category ? { categoryId: categoryOf(r) } : {}), ...(r.description ? { description: r.description } : {}) } });
+        if (done.count !== 1) throw new HttpError(409, 'The menu changed while importing. Please try again.', 'CONFLICT');
+      }
       // Kept in the audit log so a wrong import can be traced and undone by hand (capped so the log row stays small).
       const changes = { added: created.slice(0, 200).map((r) => r.name), updated: updated.slice(0, 200).map((r) => ({ name: r.name, price: [r.oldPrice, r.price], section: [r.oldCategory, r.category] })) };
       return { created: created.length, updated: updated.length, unchanged: plan.counts.unchanged, categoriesCreated: plan.categoriesNew.length, changes };
