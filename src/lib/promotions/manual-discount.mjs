@@ -46,6 +46,12 @@ export const combinedDiscountLabel = (promoShort, hasManual, manualLabel = MANUA
   return promoShort ? `${promoShort} + ${manualLabel}` : manualLabel;
 };
 
+/** True when the saved order label already carries a special discount (it is always the last part: "Special 10%" or "20% OFF + Special 10%"). */
+export const hasSpecialDiscount = (label) => {
+  const last = String(label ?? '').split(' + ').pop();
+  return last === MANUAL_DISCOUNT_LABEL || last.startsWith(`${MANUAL_DISCOUNT_LABEL} `);
+};
+
 // ---------------------------------------------------------------------------
 // Percentage special discount. The cashier types a percentage (e.g. 10 or 12.5); the amount taken off is worked out
 // from the bill, in integer paisa, the same way on the counter screen and on the server. Everything downstream

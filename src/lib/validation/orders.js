@@ -21,6 +21,14 @@ const paymentRow = z.object({
 }).transform((r) => ({ method: r.method, amountMinor: r.amount, reference: r.reference || null }));
 const paymentList = z.array(paymentRow).max(PAYMENT_METHODS.length, 'Too many payment lines.');
 
+/** Discount percentage from a form/JSON: string or number, max 2 decimals, never negative, within the shop limit. Output: hundredths of a percent. */
+const percentField = () => z.union([z.string(), z.number()]).transform((v, ctx) => {
+  try { return toPercentH(v === '' ? 0 : v); } catch {
+    ctx.addIssue({ code: 'custom', message: 'Discount percentage must be a valid number (at most 2 decimals).' });
+    return z.NEVER;
+  }
+}).refine((v) => v <= MAX_MANUAL_DISCOUNT_PERCENT_H, `Discount cannot be more than ${MAX_MANUAL_DISCOUNT_PERCENT}%.`).default('0');
+
 export const createOrderSchema = z.object({
   clientRequestId: z.string().trim().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/, 'Invalid request id.'),
   items: z.array(z.object({
@@ -32,12 +40,7 @@ export const createOrderSchema = z.object({
   // Special discount in rupees (optional). Never negative (money() rejects a minus sign); the bill-based limit is checked by createOrder.
   discount: money('Discount').refine((v) => v <= MAX_MANUAL_DISCOUNT_MINOR, `Discount cannot be more than Rs ${MAX_MANUAL_DISCOUNT}.`).default('0'),
   // Special discount as a PERCENTAGE (optional, e.g. "10"). The server works out the amount from the real bill. When given, it is used instead of `discount`.
-  discountPercent: z.union([z.string(), z.number()]).transform((v, ctx) => {
-    try { return toPercentH(v === '' ? 0 : v); } catch {
-      ctx.addIssue({ code: 'custom', message: 'Discount percentage must be a valid number (at most 2 decimals).' });
-      return z.NEVER;
-    }
-  }).refine((v) => v <= MAX_MANUAL_DISCOUNT_PERCENT_H, `Discount cannot be more than ${MAX_MANUAL_DISCOUNT_PERCENT}%.`).default('0'),
+  discountPercent: percentField(),
 }).transform(({ amountReceived, payments, discount, discountPercent, ...rest }) => ({
   ...rest,
   manualDiscountMinor: discount,
@@ -48,8 +51,11 @@ export const createOrderSchema = z.object({
 export const paymentSchema = z.object({
   payments: paymentList.optional(),
   amountReceived: money('Amount received').default('0'),
-}).transform(({ amountReceived, payments, ...rest }) => ({
+  // Optional special discount (percentage) added together with this payment. The server checks it against the real order.
+  discountPercent: percentField(),
+}).transform(({ amountReceived, payments, discountPercent, ...rest }) => ({
   ...rest,
+  manualDiscountPercentH: discountPercent,
   payments: payments ?? (amountReceived > 0 ? [{ method: 'CASH', amountMinor: amountReceived, reference: null }] : []),
 })).refine((v) => v.payments.length > 0, { message: 'Enter the amount received.', path: ['payments'] });
 
