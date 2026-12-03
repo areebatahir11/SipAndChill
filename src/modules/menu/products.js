@@ -67,14 +67,21 @@ export async function updateProduct(auth, id, data, withRecipe) {
   }
 }
 
-/** A product that already appears on orders is archived (hidden from the POS, kept for reports); an untouched one is deleted. */
+/**
+ * Permanently removes a menu item. The database cascades to its recipe and picture.
+ * Sales history is safe: every OrderItem keeps its own snapshot (name, unit price, quantity, total) and only its
+ * productId link becomes NULL (onDelete: SetNull), so old receipts, orders and sales figures do not change.
+ * To stop selling an item but keep it on the menu list, use isActive = false ("Hide") instead.
+ */
 export async function deleteProduct(auth, id) {
   const p = await findProduct(auth.tenantId, id);
-  const sold = await prisma.orderItem.count({ where: { tenantId: auth.tenantId, productId: id } });
-  if (sold > 0) await prisma.product.update({ where: { id }, data: { isActive: false } });
-  else await prisma.product.delete({ where: { id } });
-  await log(auth, sold > 0 ? 'product.archived' : 'product.deleted', id, { name: p.name });
-  return { archived: sold > 0 };
+  const pastOrderLines = await prisma.orderItem.count({ where: { tenantId: auth.tenantId, productId: id } });
+  // deleteMany with tenantId: scoped to this business, and a second click or another tab gets a clean 404.
+  const { count } = await prisma.product.deleteMany({ where: { id, tenantId: auth.tenantId } });
+  if (count === 0) throw new HttpError(404, 'Menu item not found.', 'NOT_FOUND');
+  // The row is gone for good, so the audit trail records what it was.
+  await log(auth, 'product.deleted', id, { name: p.name, price: num(p.price), category: p.category?.name ?? null, recipeLines: p.recipeItems.length, pastOrderLines });
+  return { deleted: true };
 }
 
 export async function getRecipe(tenantId, productId) {
