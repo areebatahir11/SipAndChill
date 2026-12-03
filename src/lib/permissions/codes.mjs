@@ -137,7 +137,7 @@ export const ROUTE_ACCESS = [
   // The page itself still exists for old links and the "Connect one" link on the receipt page.
   { href: '/printer', label: 'Receipt Printer', hint: 'Connect your thermal printer', any: [P.RECEIPTS_PRINT], menu: false },
   { href: '/products', label: 'Menu & Prices', hint: 'What you sell', any: [P.PRODUCTS_VIEW] },
-  { href: '/categories', label: 'Menu Sections', hint: 'Juices, shakes, coffee…', any: [P.CATEGORIES_VIEW] },
+  { href: '/categories', label: 'Menu Sections', hint: 'Your menu groups', any: [P.CATEGORIES_VIEW] },
   { href: '/ingredients', label: 'Stock', hint: 'Ingredients, cups, supplies', any: [P.INGREDIENTS_VIEW, P.INVENTORY_VIEW] },
   { href: '/suppliers', label: 'Suppliers', hint: 'Who you buy from', any: [P.SUPPLIERS_VIEW] },
   { href: '/expenses', label: 'Expenses', hint: 'Rent, bills, daily spending', any: [P.EXPENSES_VIEW] },

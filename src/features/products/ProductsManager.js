@@ -22,6 +22,8 @@ export default function ProductsManager({ promotion = null }) {
 
   const [items, setItems] = useState(null);
   const [categories, setCategories] = useState([]);
+  const [mains, setMains] = useState([]);
+  const [main, setMain] = useState('');
   const [loadError, setLoadError] = useState('');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
@@ -35,11 +37,14 @@ export default function ProductsManager({ promotion = null }) {
   }, []);
   useEffect(() => {
     load();
-    if (can(P.CATEGORIES_VIEW)) api('/api/categories').then(setCategories).catch(() => {});
+    if (can(P.CATEGORIES_VIEW)) {
+      api('/api/categories').then(setCategories).catch(() => {});
+      api('/api/main-categories').then(setMains).catch(() => {});
+    }
   }, [load, can]);
 
   const rows = useMemo(() => (items || []).filter((p) =>
-    p.name.toLowerCase().includes(q.toLowerCase()) && (!cat || (cat === 'none' ? !p.categoryId : p.categoryId === cat))), [items, q, cat]);
+    p.name.toLowerCase().includes(q.toLowerCase()) && (!main || (main === 'none' ? !p.mainCategoryId : p.mainCategoryId === main)) && (!cat || (cat === 'none' ? !p.categoryId : p.categoryId === cat))), [items, q, main, cat]);
 
   const close = () => { setDialog(null); setError(''); };
   const saved = async (msg) => { close(); setNotice(msg); await load(); };
@@ -72,10 +77,17 @@ export default function ProductsManager({ promotion = null }) {
     <>
       <PageHeader title="Menu & Prices" sub="What you sell, its price, and the stock each serving uses.">
         <Input className="w-48" placeholder="Search menu" value={q} onChange={(e) => setQ(e.target.value)} />
+        {mains.length > 0 && (
+          <Select className="w-48" value={main} onChange={(e) => { setMain(e.target.value); setCat(''); }} aria-label="Filter by main category">
+            <option value="">All main categories</option>
+            <option value="none">Not in a main category</option>
+            {mains.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </Select>
+        )}
         <Select className="w-44" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category">
           <option value="">All categories</option>
           <option value="none">Uncategorised</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {categories.filter((c) => !main || (main === 'none' ? !c.mainCategoryId : c.mainCategoryId === main)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
         {canManage && <Button variant="primary" onClick={() => setDialog({ type: 'form' })}>Add item</Button>}
       </PageHeader>
@@ -94,7 +106,10 @@ export default function ProductsManager({ promotion = null }) {
                   : <ProductThumb id={p.id} name={p.name} version={p.imageVersion} className="size-11 rounded-lg" />}
               </Td>
               <Td className="whitespace-nowrap font-medium">{p.name}</Td>
-              <Td className="whitespace-nowrap">{p.categoryName || '—'}</Td>
+              <Td className="whitespace-nowrap">
+                {p.categoryName || '—'}
+                {p.mainCategoryName && <span className="block text-[12.5px] text-graphite">{p.mainCategoryName}</span>}
+              </Td>
               <Td className="whitespace-nowrap">
                 {promo.percent ? (
                   <span className="inline-flex items-baseline gap-2">
@@ -105,7 +120,7 @@ export default function ProductsManager({ promotion = null }) {
               </Td>
               {canSeeRecipe && <Td className="whitespace-nowrap">{p.recipeLines > 0 ? money(p.cost) : <Pill tone="off">No recipe</Pill>}</Td>}
               {canSeeRecipe && <Td>{margin !== null ? `${margin}%` : '—'}</Td>}
-              <Td><Pill tone={p.isActive ? 'ok' : 'off'}>{p.isActive ? 'On menu' : 'Hidden'}</Pill></Td>
+              <Td><Pill tone={p.isActive && !p.mainCategoryHidden ? 'ok' : 'off'}>{!p.isActive ? 'Hidden' : p.mainCategoryHidden ? 'Section hidden' : 'On menu'}</Pill></Td>
               <Td>
                 <div className="flex justify-end gap-1.5 whitespace-nowrap">
                   {canSeeRecipe && <Button size="sm" variant="accent" onClick={() => setDialog({ type: 'recipe', product: p })}>Recipe</Button>}
@@ -119,7 +134,7 @@ export default function ProductsManager({ promotion = null }) {
         })}
       </DataTable>
 
-      {dialog?.type === 'form' && <ProductFormDialog product={dialog.product} categories={categories} onSaved={saved} onClose={close} />}
+      {dialog?.type === 'form' && <ProductFormDialog product={dialog.product} categories={categories} mains={mains} onSaved={saved} onClose={close} />}
       {dialog?.type === 'picture' && <ProductPictureDialog product={dialog.product} onChanged={load} onClose={close} />}
       {dialog?.type === 'recipe' && <RecipeDialog product={dialog.product} canEdit={canEditRecipe} onSaved={saved} onClose={close} />}
       {dialog?.type === 'delete' && (

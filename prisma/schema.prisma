@@ -44,6 +44,7 @@ model Tenant {
   ingredients    Ingredient[]
   stockMovements StockMovement[]
   categories     Category[]
+  mainCategories MainCategory[]
   products       Product[]
   orders         Order[]
   expenseCategories ExpenseCategory[]
@@ -332,19 +333,40 @@ model StockMovement {
 // Step 3: menu. Categories group products; a product's recipe lists the stock it consumes.
 // ---------------------------------------------------------------------------
 
+// The top level of a menu, defined by each business for itself: "Cafe", "Fast Food", "Desi Food".
+// MainCategory -> Category -> Product. Optional: a business with none sees a single flat menu.
+model MainCategory {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  icon      String? // one emoji from lib/menu/main-categories.mjs
+  sortOrder Int      @default(0) // order of the tabs on the counter
+  isActive  Boolean  @default(true) // false = this whole side of the menu is off the counter
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  categories Category[]
+
+  @@unique([tenantId, name])
+}
+
 model Category {
   id          String   @id @default(cuid())
   tenantId    String
+  mainCategoryId String? // null = not placed under a main category yet
   name        String
   description String?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  products Product[]
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  mainCategory MainCategory? @relation(fields: [mainCategoryId], references: [id], onDelete: SetNull)
+  products     Product[]
 
   @@unique([tenantId, name])
+  @@index([mainCategoryId])
 }
 
 model Product {

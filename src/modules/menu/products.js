@@ -19,11 +19,14 @@ const toProduct = (p, withRecipe) => ({
   isActive: p.isActive,
   categoryId: p.categoryId,
   categoryName: p.category?.name ?? null,
+  mainCategoryId: p.category?.mainCategoryId ?? null,
+  mainCategoryName: p.category?.mainCategory?.name ?? null,
+  mainCategoryHidden: p.category?.mainCategory?.isActive === false, // its whole side of the menu is off the counter
   imageVersion: p.image ? p.image.updatedAt.getTime() : null, // changes whenever the picture changes -> new URL -> fresh cache
   ...(withRecipe ? { recipeLines: p.recipeItems.length, cost: recipeCost(p.recipeItems) } : {}),
 });
 
-const include = { image: { select: { updatedAt: true } }, category: { select: { name: true } }, recipeItems: { include: { ingredient: { select: { costPerUnit: true } } } } };
+const include = { image: { select: { updatedAt: true } }, category: { select: { name: true, mainCategoryId: true, mainCategory: { select: { name: true, isActive: true } } } }, recipeItems: { include: { ingredient: { select: { costPerUnit: true } } } } };
 
 async function findProduct(tenantId, id) {
   const p = await prisma.product.findFirst({ where: { id, tenantId }, include });

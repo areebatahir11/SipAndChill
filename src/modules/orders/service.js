@@ -88,15 +88,19 @@ async function findOrder(auth, id, db = prisma) {
 // ---------------------------------------------------------------------------
 /** Active menu for the counter, with how many units current stock allows (no ingredient detail leaked). */
 export async function listPosProducts(tenantId) {
-  const [products, categories] = await Promise.all([
+  const [allProducts, categories, mainCategories] = await Promise.all([
     prisma.product.findMany({
       where: { tenantId, isActive: true },
-      include: { image: { select: { updatedAt: true } }, recipeItems: { include: { ingredient: { select: { stock: true } } } } },
+      include: { category: { select: { mainCategoryId: true, mainCategory: { select: { isActive: true } } } }, image: { select: { updatedAt: true } }, recipeItems: { include: { ingredient: { select: { stock: true } } } } },
       orderBy: { name: 'asc' },
     }),
-    prisma.category.findMany({ where: { tenantId, isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true } }),
+    prisma.category.findMany({ where: { tenantId, isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, mainCategoryId: true } }),
+    prisma.mainCategory.findMany({ where: { tenantId, isActive: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, icon: true } }),
   ]);
+  // A hidden main category takes its whole side of the menu off the counter.
+  const products = allProducts.filter((p) => p.category?.mainCategory?.isActive !== false);
   return {
+    mainCategories,
     categories,
     // Announced promotion (running, or starting later). The browser re-checks the dates every minute; the server re-checks when the order is saved.
     promotion: currentOrUpcoming(),
@@ -104,7 +108,7 @@ export async function listPosProducts(tenantId) {
       const recipe = p.recipeItems.map((r) => ({ ingredientId: r.ingredientId, quantityMilli: toMilli(r.quantity) }));
       const stock = new Map(p.recipeItems.map((r) => [r.ingredientId, toMilli(r.ingredient.stock)]));
       const servings = maxServings(recipe, stock);
-      return { id: p.id, name: p.name, price: dec(p.price), categoryId: p.categoryId, imageVersion: p.image ? p.image.updatedAt.getTime() : null, maxServings: servings === null ? null : Math.max(servings, 0) };
+      return { id: p.id, name: p.name, price: dec(p.price), categoryId: p.categoryId, mainCategoryId: p.category?.mainCategoryId ?? null, imageVersion: p.image ? p.image.updatedAt.getTime() : null, maxServings: servings === null ? null : Math.max(servings, 0) };
     }),
   };
 }
@@ -137,13 +141,13 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
       // 1. Menu: every product must be this tenant's, and active.
       const products = await tx.product.findMany({
         where: { tenantId: auth.tenantId, id: { in: lines.map((l) => l.productId) } },
-        include: { recipeItems: true },
+        include: { recipeItems: true, category: { select: { mainCategory: { select: { isActive: true } } } } },
       });
       const byId = new Map(products.map((p) => [p.id, p]));
       for (const l of lines) {
         const p = byId.get(l.productId);
         if (!p) throw new HttpError(400, 'One of the items is not on the menu any more.', 'BAD_PRODUCT');
-        if (!p.isActive) throw new HttpError(400, `${p.name} is not available.`, 'INACTIVE_PRODUCT');
+        if (!p.isActive || p.category?.mainCategory?.isActive === false) throw new HttpError(400, `${p.name} is not available.`, 'INACTIVE_PRODUCT');
       }
 
       // 2. Totals from DATABASE prices, in integer paisa.

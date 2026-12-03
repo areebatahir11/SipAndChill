@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Button, Field, Form, Input, Modal, Select } from '@/components/ui';
 import { api } from '@/lib/api-client';
 
-export default function ProductFormDialog({ product, categories, onSaved, onClose }) {
+export default function ProductFormDialog({ product, categories, mains = [], onSaved, onClose }) {
   const editing = !!product;
   const [form, setForm] = useState({ name: product?.name || '', categoryId: product?.categoryId || '', price: product?.price ?? '', description: product?.description || '' });
   const [error, setError] = useState('');
@@ -27,7 +27,12 @@ export default function ProductFormDialog({ product, categories, onSaved, onClos
           <Field label="Category">
             <Select value={form.categoryId} onChange={set('categoryId')}>
               <option value="">Uncategorised</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {mains.map((m) => (
+                <optgroup key={m.id} label={m.name}>
+                  {categories.filter((c) => c.mainCategoryId === m.id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </optgroup>
+              ))}
+              {categories.filter((c) => !mains.some((m) => m.id === c.mainCategoryId)).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
         </div>
