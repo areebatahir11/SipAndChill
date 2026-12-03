@@ -9,6 +9,7 @@ import ProductFormDialog from './ProductFormDialog';
 import RecipeDialog from './RecipeDialog';
 import ProductPictureDialog from './ProductPictureDialog';
 import ProductThumb from './ProductThumb';
+import { dealContents, isDeal } from '@/lib/menu/deals.mjs';
 import PromoBanner from '@/features/promotions/PromoBanner';
 import usePromotion from '@/features/promotions/usePromotion';
 import { toMinor, fromMinor } from '@/lib/money.mjs';
@@ -102,10 +103,13 @@ export default function ProductsManager({ promotion = null }) {
             <tr key={p.id} className={p.isActive ? '' : '[&>td:not(:last-child)]:opacity-60'}>
               <Td className="w-16 !pr-0">
                 {canManage
-                  ? <button type="button" aria-label={`Picture for ${p.name}`} title={p.imageVersion ? 'Change picture' : 'Add picture'} onClick={() => setDialog({ type: 'picture', product: p })} className="block rounded-lg ring-peach hover:ring-4"><ProductThumb id={p.id} name={p.name} version={p.imageVersion} className="size-11 rounded-lg" /></button>
-                  : <ProductThumb id={p.id} name={p.name} version={p.imageVersion} className="size-11 rounded-lg" />}
+                  ? <button type="button" aria-label={`Picture for ${p.name}`} title={p.imageVersion ? 'Change picture' : 'Add picture'} onClick={() => setDialog({ type: 'picture', product: p })} className="block rounded-lg ring-peach hover:ring-4"><ProductThumb id={p.id} name={p.name} version={p.imageVersion} category={p.categoryName ?? ''} className="size-11 rounded-lg" /></button>
+                  : <ProductThumb id={p.id} name={p.name} version={p.imageVersion} category={p.categoryName ?? ''} className="size-11 rounded-lg" />}
               </Td>
-              <Td className="whitespace-nowrap font-medium">{p.name}</Td>
+              <Td className="font-medium">
+                <span className="whitespace-nowrap">{p.name}</span>
+                {isDeal(p.name, p.categoryName) && dealContents(p.description).length > 0 && <span className="block min-w-[14rem] max-w-xs text-[12.5px] font-normal text-graphite">{dealContents(p.description).join(' · ')}</span>}
+              </Td>
               <Td className="whitespace-nowrap">
                 {p.categoryName || '—'}
                 {p.mainCategoryName && <span className="block text-[12.5px] text-graphite">{p.mainCategoryName}</span>}

@@ -108,7 +108,7 @@ export async function listPosProducts(tenantId) {
       const recipe = p.recipeItems.map((r) => ({ ingredientId: r.ingredientId, quantityMilli: toMilli(r.quantity) }));
       const stock = new Map(p.recipeItems.map((r) => [r.ingredientId, toMilli(r.ingredient.stock)]));
       const servings = maxServings(recipe, stock);
-      return { id: p.id, name: p.name, price: dec(p.price), categoryId: p.categoryId, mainCategoryId: p.category?.mainCategoryId ?? null, imageVersion: p.image ? p.image.updatedAt.getTime() : null, maxServings: servings === null ? null : Math.max(servings, 0) };
+      return { id: p.id, name: p.name, description: p.description, price: dec(p.price), categoryId: p.categoryId, mainCategoryId: p.category?.mainCategoryId ?? null, imageVersion: p.image ? p.image.updatedAt.getTime() : null, maxServings: servings === null ? null : Math.max(servings, 0) };
     }),
   };
 }

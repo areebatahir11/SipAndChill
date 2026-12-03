@@ -14,6 +14,7 @@ import PrintAttentionBanner from '@/features/printing/PrintAttentionBanner';
 import PrintReceiptButton from '@/features/printing/PrintReceiptButton';
 import PrinterStatusButton from '@/features/printing/PrinterStatusButton';
 import MainTabs from './MainTabs';
+import { dealContents, isDeal } from '@/lib/menu/deals.mjs';
 import useMainTab from './useMainTab';
 import MenuTile, { MENU_GRID } from './MenuTile';
 import PaymentPicker from './PaymentPicker';
@@ -167,6 +168,7 @@ export default function PosCounter({ shopPaper = 80 }) {
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate font-semibold text-white">{l.name}</span>
+                  {isDeal(l.name, catName.get(p?.categoryId) ?? '') && dealContents(p?.description).length > 0 && <span className="block break-words text-[12px] leading-snug text-sand/70">{dealContents(p.description).join(' · ')}</span>}
                   <span className="text-[13px] text-sand/80">{promo.percent ? <><s>{money(fromMinor(l.priceMinor))}</s> {money(fromMinor(promo.salePrice(l.priceMinor)))}</> : money(fromMinor(l.priceMinor))} each</span>
                 </span>
                 <span className="grid justify-items-end gap-1">

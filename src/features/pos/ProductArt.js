@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { artKind, norm } from '@/lib/menu/art-kind.mjs';
 
 /**
  * Menu pictures that need no upload: when an item has no photo, the tile draws a colourful illustration
@@ -24,28 +25,24 @@ const THEMES = {
 
 const HAS = (text, words) => words.some((w) => text.includes(w));
 
-// Fast food is matched on WHOLE WORDS, so "steak" is not mistaken for "tea" and "rice" not for "ice".
-// Lists are regex fragments (plural / spelling variants spelled out). Used for the item name first, then the section name.
-const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+// Fast food colours are matched on WHOLE WORDS, so "steak" is not mistaken for "tea" and "rice" not for "ice".
 const words = (list) => new RegExp(`\\b(?:${list.join('|')})\\b`);
-const FAST_KINDS = [
-  ['pizza', words(['pizzas?', 'calzones?'])],
-  ['hotdog', words(['hot dogs?', 'hotdogs?', 'corn dogs?', 'sausages?'])],
-  ['burger', words(['burgers?', 'zingers?', 'whoppers?', 'patty', 'sliders?', 'sandwich(?:es)?', 'subs?', 'bun kabab', 'krunch'])],
-  ['wrap', words(['wraps?', '(?<!cinnamon |spring |swiss |egg )rolls?', 'shawarmas?', 'tacos?', 'burritos?', 'quesadillas?', 'gyros?', 'kathi', 'tortillas?'])],
-  ['bites', words(['nuggets?', 'wings?', 'broast', 'drumsticks?', 'tenders?', 'strips?', 'popcorn chicken', 'fried chicken', 'chicken pieces?', 'crispy chicken', 'kebabs?', 'kababs?', 'tikka', 'bbq', 'barbecue', 'steaks?', 'grilled?', 'samosas?', 'pakoras?'])],
-  ['fries', words(['fries', 'wedges', 'potato chips', 'onion rings?', 'mozzarella sticks?', 'nachos?'])],
-  ['bowl', words(['biryani', 'pulao', 'rice(?! pudding| kheer)', 'pasta', 'spaghetti', 'noodles?', 'chow ?mein', 'macaroni', 'lasagna', 'karahi', 'handi', 'curry', 'haleem', 'nihari', 'soup'])],
-];
 const FAST_THEMES = [
   ['ketchup', words(['pizzas?', 'calzones?', 'tikka', 'bbq', 'barbecue', 'spicy', 'peri peri', 'fajita', 'tandoori', 'chill?i', 'masala', 'pasta', 'spaghetti', 'macaroni', 'lasagna', 'nachos?', 'tacos?'])],
   ['golden', words(['fries', 'wedges', 'nuggets?', 'wings?', 'broast', 'fried', 'crispy', 'strips?', 'tenders?', 'popcorn', 'onion rings?', 'samosas?', 'pakoras?', '(?<!cinnamon |swiss |egg )rolls?', 'corn dogs?', 'chicken pieces?', 'sticks?'])],
   ['grill', words(['burgers?', 'zingers?', 'sandwich(?:es)?', 'subs?', 'shawarmas?', 'wraps?', 'hot dogs?', 'hotdogs?', 'sausages?', 'kebabs?', 'kababs?', 'steaks?', 'grilled?', 'patty', 'biryani', 'pulao', 'karahi', 'handi', 'nihari', 'haleem', 'rice(?! pudding| kheer)', 'noodles?', 'chow ?mein', 'curry', 'soup', 'sliders?', 'krunch'])],
 ];
-// A drink keeps the glass drawing even when it sits in a food section ("Pepsi" under "Burgers & Pizza").
-const DRINK = words(['pepsi', 'coke', 'cola', 'sprite', 'fanta', '7 ?up', 'mirinda', 'soda', 'water', 'juices?', 'shakes?', 'lemonade', 'mojito', 'smoothies?', 'lassi', 'drinks?', 'mocktails?', 'slush', 'cooler', 'milk']);
-const fastKind = (text) => FAST_KINDS.find(([, re]) => re.test(text))?.[0] ?? null;
 const fastTheme = (text) => { const hit = FAST_THEMES.find(([, re]) => re.test(text)); return hit ? THEMES[hit[0]] : null; };
+
+// Drawings whose colours follow the object itself, not the flavour words in the name.
+const KIND_THEME = { deal: 'ketchup', platter: 'grill', cheese: 'yellow', dip: 'cream', bread: 'golden', wings: 'golden', steak: 'grill', can: 'aqua' };
+function bottleTheme(name) {
+  const n = norm(name);
+  if (/\bwater\b/.test(n)) return THEMES.aqua;
+  if (/\b(?:sprite|7 ?up|dew)\b/.test(n)) return THEMES.green;
+  if (/\b(?:fanta|mirinda)\b/.test(n)) return THEMES.orange;
+  return THEMES.brown;
+}
 
 function themeFor(text, seed, name = '', category = '') {
   const fastByName = fastTheme(norm(name));
@@ -62,24 +59,6 @@ function themeFor(text, seed, name = '', category = '') {
   if (fastBySection) return fastBySection;
   const all = Object.values(THEMES).filter((t) => ![THEMES.ketchup, THEMES.golden, THEMES.grill].includes(t)); // random fallback stays as before
   return all[seed % all.length];
-}
-
-function kindOfText(text) {
-  const fast = fastKind(norm(text));
-  if (fast) return fast;
-  if (HAS(text, ['ice cream', 'icecream', 'kulfi', 'sundae', 'cone', 'gelato', 'scoop', 'falooda'])) return 'cone';
-  if (HAS(text, ['burger', 'sandwich', 'club', 'wrap', 'zinger', 'sub', 'pizza', 'fries', 'nugget'])) return 'burger';
-  if (HAS(text, ['cake', 'brownie', 'pastry', 'waffle', 'donut', 'doughnut', 'cookie', 'cheesecake', 'dessert'])) return 'cake';
-  if (HAS(text, ['iced', 'cold coffee', 'frappe', 'frappuccino', 'cold brew', 'bubble', 'boba'])) return 'iced';
-  if (HAS(text, ['tea', 'chai', 'karak', 'coffee', 'espresso', 'americano', 'cappuccino', 'latte', 'mocha', 'macchiato', 'hot chocolate', 'kehwa', 'green tea'])) return 'mug';
-  return null;
-}
-
-function kindFor(name, category) {
-  const byName = kindOfText(name.toLowerCase());
-  if (byName) return byName;
-  if (DRINK.test(norm(name))) return 'glass';
-  return kindOfText(category.toLowerCase()) ?? 'glass';
 }
 
 export function seedOf(s) {
@@ -100,10 +79,12 @@ export function categoryEmoji(name = '') {
   if (/\b(?:wraps?|rolls?|shawarmas?|tacos?|burritos?|paratha)\b/.test(w) && !/\b(?:cinnamon|spring)\b/.test(w)) return '🌯';
   if (/\b(?:fries|sides?|wedges|nachos?|onion rings?)\b/.test(w)) return '🍟';
   if (/\b(?:chicken|broast|wings?|nuggets?|fried|crispy|tenders?)\b/.test(w)) return '🍗';
-  if (/\b(?:bbq|barbecue|grill(?:ed)?|kebabs?|kababs?|tikka|steaks?|karahi|handi)\b/.test(w)) return '🍖';
+  if (/\bsteaks?\b/.test(w)) return '🥩';
+  if (/\b(?:bbq|barbecue|grill(?:ed)?|kebabs?|kababs?|tikka|karahi|handi)\b/.test(w)) return '🍖';
   if (/\b(?:biryani|pulao|rice|curry|nihari|haleem)\b/.test(w)) return '🍛';
   if (/\b(?:pasta|spaghetti|noodles?|chow ?mein|macaroni|lasagna)\b/.test(w)) return '🍝';
   if (/\b(?:soups?)\b/.test(w)) return '🍲';
+  if (/\b(?:extras?|add ?ons?|dips?|sauces?)\b/.test(w)) return '🧀';
   if (/\b(?:deals?|combos?|meals?|platters?|boxes|box)\b/.test(w)) return '🍱';
   if (/\b(?:starters?|appetizers?|snacks?)\b/.test(w)) return '🍢';
   if (HAS(t, ['juice', 'fresh', 'fruit'])) return '🍊';
@@ -123,8 +104,8 @@ export default function ProductArt({ name = '', category = '', className = '' })
   const uid = useId().replace(/:/g, '');
   const text = `${name} ${category}`.toLowerCase();
   const seed = seedOf(name);
-  const t = themeFor(text, seed, name, category);
-  const kind = kindFor(name, category);
+  const kind = artKind(name, category);
+  const t = kind === 'bottle' ? bottleTheme(name) : THEMES[KIND_THEME[kind]] ?? themeFor(text, seed, name, category);
   const g = `g${uid}`;
   const clip = `c${uid}`;
 
@@ -216,6 +197,109 @@ export default function ProductArt({ name = '', category = '', className = '' })
           <circle cx="100" cy="22" r="7" fill="#E5173F" />
           <path d="M100 16Q104 6 112 4" stroke="#3a7d2c" strokeWidth="2.5" fill="none" strokeLinecap="round" />
           <circle cx="92" cy="44" r="3" fill="#fff" opacity=".5" />
+        </g>
+      )}
+
+      {kind === 'sandwich' && (
+        <g>
+          <path d="M46 112L100 38L154 112Z" fill="#F6DCA8" stroke="#C98D45" strokeWidth="6" strokeLinejoin="round" />
+          <path d="M60 94Q70 104 80 94Q90 104 100 94Q110 104 120 94Q130 104 140 94" stroke="#59B84A" strokeWidth="7" fill="none" strokeLinecap="round" />
+          <path d="M68 82H132" stroke="#E5392B" strokeWidth="6" strokeLinecap="round" />
+          <path d="M76 70H124L112 84Z" fill="#FFC83D" />
+          <circle cx="100" cy="32" r="7" fill="#59B84A" /><path d="M100 32V52" stroke="#8A5532" strokeWidth="3" />
+        </g>
+      )}
+
+      {kind === 'cheese' && (
+        <g>
+          <path d="M48 96L128 44L154 70V112L48 118Z" fill="#FFD23F" stroke="#E5A912" strokeWidth="3" strokeLinejoin="round" />
+          <path d="M48 96L154 70" stroke="#E5A912" strokeWidth="3" />
+          <circle cx="76" cy="106" r="6" fill="#E9AE18" /><circle cx="114" cy="96" r="9" fill="#E9AE18" /><circle cx="140" cy="86" r="4" fill="#E9AE18" /><ellipse cx="108" cy="70" rx="8" ry="4" fill="#E9AE18" />
+        </g>
+      )}
+
+      {kind === 'dip' && (
+        <g>
+          <path d="M52 74H148L136 118Q134 126 124 126H76Q66 126 64 118Z" fill="#fff" />
+          <ellipse cx="100" cy="74" rx="48" ry="15" fill="#fff" />
+          <ellipse cx="100" cy="74" rx="40" ry="11" fill="#E5532B" />
+          <path d="M80 74Q92 66 104 74T122 72" stroke="#FFD9B0" strokeWidth="4" fill="none" strokeLinecap="round" />
+          <path d="M118 70L142 26" stroke="#E59A3C" strokeWidth="11" strokeLinecap="round" />
+        </g>
+      )}
+
+      {kind === 'bread' && (
+        <g>
+          <ellipse cx="100" cy="106" rx="62" ry="22" fill="#D99A4E" />
+          <ellipse cx="100" cy="94" rx="62" ry="22" fill="#F1CB8A" />
+          <ellipse cx="100" cy="80" rx="62" ry="22" fill="#F8DDA6" stroke="#D99A4E" strokeWidth="2" />
+          <circle cx="76" cy="76" r="5" fill="#C98D45" opacity=".7" /><circle cx="104" cy="88" r="4" fill="#C98D45" opacity=".7" /><circle cx="124" cy="74" r="6" fill="#C98D45" opacity=".7" /><circle cx="96" cy="68" r="3" fill="#C98D45" opacity=".7" />
+        </g>
+      )}
+
+      {kind === 'wings' && (
+        <g>
+          {[[0, 0], [44, 14]].map(([x, y]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <path d="M96 92L120 112" stroke="#FFF3DC" strokeWidth="9" strokeLinecap="round" />
+              <circle cx="122" cy="108" r="6" fill="#FFF3DC" /><circle cx="116" cy="117" r="6" fill="#FFF3DC" />
+              <path d="M56 56Q72 30 96 48Q116 68 100 94Q80 102 64 88Q48 74 56 56Z" fill="#C9661E" />
+              <path d="M64 56Q74 44 90 52" stroke="#F2A94B" strokeWidth="6" fill="none" strokeLinecap="round" />
+              <circle cx="74" cy="72" r="2.5" fill="#8A3E1F" /><circle cx="90" cy="80" r="2.5" fill="#8A3E1F" />
+            </g>
+          ))}
+        </g>
+      )}
+
+      {kind === 'steak' && (
+        <g>
+          <ellipse cx="100" cy="94" rx="74" ry="36" fill="#fff" />
+          <ellipse cx="100" cy="94" rx="60" ry="27" fill="#EFE9E1" />
+          <path d="M60 90Q62 62 96 66Q112 56 132 70Q150 90 126 104Q106 112 92 102Q64 110 60 90Z" fill="#7A3B1E" />
+          <path d="M76 76L92 100M94 72L112 98M114 70L130 92" stroke="#3F1D0E" strokeWidth="5" strokeLinecap="round" />
+          <path d="M68 86Q70 70 90 72" stroke="#B5663A" strokeWidth="4" fill="none" strokeLinecap="round" />
+          <circle cx="146" cy="100" r="7" fill="#59B84A" /><circle cx="137" cy="110" r="6" fill="#E5392B" />
+        </g>
+      )}
+
+      {kind === 'platter' && (
+        <g>
+          <ellipse cx="100" cy="100" rx="80" ry="32" fill="#fff" />
+          <ellipse cx="100" cy="98" rx="66" ry="23" fill="#EFE9E1" />
+          {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={50 + i * 8} y={58 + (i % 2) * 6} width="7" height="40" rx="2" fill="#FFD54A" stroke="#E5A912" transform={`rotate(${(i - 2) * 9} ${54 + i * 8} 98)`} />)}
+          <path d="M96 94Q92 68 114 66Q134 66 130 90Q124 106 96 94Z" fill="#C9661E" />
+          <circle cx="142" cy="90" r="15" fill="#F3D9A4" /><circle cx="142" cy="90" r="8" fill="#7A3B1E" />
+          <path d="M82 108Q98 98 116 110Q100 120 82 108Z" fill="#59B84A" /><circle cx="122" cy="108" r="6" fill="#E5392B" />
+        </g>
+      )}
+
+      {kind === 'deal' && (
+        <g>
+          <path d="M122 52H158L153 124H127Z" fill="#fff" /><rect x="119" y="45" width="42" height="9" rx="4" fill="#fff" /><path d="M142 45L150 18" stroke="#fff" strokeWidth="5" strokeLinecap="round" /><circle cx="140" cy="86" r="10" fill="#E5392B" />
+          {[0, 1, 2, 3].map((i) => <rect key={i} x={38 + i * 9} y={46 + (i % 2) * 8} width="7" height="44" rx="2" fill="#FFD54A" stroke="#E5A912" />)}
+          <path d="M34 78H80L74 124H40Z" fill="#B71C1C" />
+          <path d="M62 92Q62 66 94 66T126 92Z" fill="#E59A3C" /><path d="M60 94H128L122 101H66Z" fill="#59B84A" /><rect x="62" y="101" width="64" height="12" rx="6" fill="#6B3B22" /><path d="M62 116H126Q124 130 94 130T62 116Z" fill="#E59A3C" />
+        </g>
+      )}
+
+      {kind === 'can' && (
+        <g>
+          <rect x="74" y="30" width="52" height="98" rx="9" fill="#E8EDF3" />
+          <path d="M74 52L126 78V110L74 84Z" fill="#1F4FA8" />
+          <path d="M74 84L126 110V118L74 92Z" fill="#E5392B" />
+          <rect x="78" y="24" width="44" height="9" rx="4" fill="#AEB8C4" />
+          <ellipse cx="100" cy="25" rx="9" ry="2.5" fill="#7C8794" />
+          <path d="M82 38V120" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".7" />
+        </g>
+      )}
+
+      {kind === 'bottle' && (
+        <g>
+          <rect x="90" y="12" width="20" height="12" rx="3" fill="#E5392B" />
+          <path d="M91 24H109V40Q126 50 126 68V120Q126 130 116 130H84Q74 130 74 120V68Q74 50 91 40Z" fill={t.liquid} stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
+          <rect x="74" y="76" width="52" height="28" fill="#fff" opacity=".92" />
+          <circle cx="100" cy="90" r="8" fill={t.bg2} />
+          <path d="M83 56V70M83 110V122" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".6" />
         </g>
       )}
 
