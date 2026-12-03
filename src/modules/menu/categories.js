@@ -2,6 +2,7 @@ import { prisma } from '@/lib/db/prisma';
 import { HttpError } from '@/lib/http';
 import { isUniqueViolation } from '@/lib/db/errors';
 import { audit } from '@/modules/auth/audit';
+import { assertMainCategory } from '@/modules/menu/main-categories';
 
 const DUPLICATE = new HttpError(409, 'A category with this name already exists.', 'DUPLICATE');
 const log = (auth, action, id, metadata) =>
@@ -19,6 +20,7 @@ export async function findCategory(tenantId, id) {
 }
 
 export async function createCategory(auth, data) {
+  await assertMainCategory(auth.tenantId, data.mainCategoryId);
   try {
     const c = await prisma.category.create({ data: { ...data, tenantId: auth.tenantId } });
     await log(auth, 'category.created', c.id, { name: c.name });
@@ -31,6 +33,7 @@ export async function createCategory(auth, data) {
 
 export async function updateCategory(auth, id, data) {
   await findCategory(auth.tenantId, id);
+  await assertMainCategory(auth.tenantId, data.mainCategoryId);
   try {
     const c = await prisma.category.update({ where: { id }, data });
     await log(auth, 'category.updated', id, data);

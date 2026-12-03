@@ -13,6 +13,8 @@ import usePrinter from '@/features/printing/usePrinter';
 import PrintAttentionBanner from '@/features/printing/PrintAttentionBanner';
 import PrintReceiptButton from '@/features/printing/PrintReceiptButton';
 import PrinterStatusButton from '@/features/printing/PrinterStatusButton';
+import MainTabs from './MainTabs';
+import useMainTab from './useMainTab';
 import MenuTile, { MENU_GRID } from './MenuTile';
 import PaymentPicker from './PaymentPicker';
 import ProductArt, { categoryEmoji } from './ProductArt';
@@ -20,6 +22,7 @@ import ProductThumb from '@/features/products/ProductThumb';
 import PromoBanner from '@/features/promotions/PromoBanner';
 import usePromotion from '@/features/promotions/usePromotion';
 import { orderDiscountMinor } from '@/lib/promotions/promotions.mjs';
+import { inTab, menuTabs, resolveTab, visibleProducts } from '@/lib/menu/main-categories.mjs';
 import { MAX_MANUAL_DISCOUNT_PERCENT, parseManualDiscountPercent, percentText } from '@/lib/promotions/manual-discount.mjs';
 
 /** crypto.randomUUID needs HTTPS; a tablet on the shop's local network may use plain http. */
@@ -106,7 +109,18 @@ export default function PosCounter({ shopPaper = 80 }) {
   const inCart = useMemo(() => new Map(cart.map((l) => [l.productId, l.qty])), [cart]);
   const itemCount = cart.reduce((n, l) => n + l.qty, 0);
   const thumbOf = useMemo(() => new Map((menu?.products ?? []).map((p) => [p.id, p])), [menu]);
-  const products = useMemo(() => (menu?.products ?? []).filter((p) => (category === 'all' || p.categoryId === category) && p.name.toLowerCase().includes(search.trim().toLowerCase())), [menu, category, search]);
+  // Two-level menu: main category tabs (Cafe, Fast Food...) -> that side's categories -> items. The cart is shared.
+  const mainCategories = useMemo(() => menu?.mainCategories ?? [], [menu]);
+  const tabs = useMemo(() => menuTabs(mainCategories, menu?.products ?? []), [mainCategories, menu]);
+  const [wantedTab, rememberTab] = useMainTab();
+  const tab = resolveTab(tabs, wantedTab);
+  const pills = useMemo(() => (menu?.categories ?? []).filter((c) => inTab(c, tab, mainCategories)), [menu, tab, mainCategories]);
+  const activeCategory = pills.some((c) => c.id === category) ? category : 'all';
+  const searchingAll = tabs.length > 0 && search.trim() !== '';
+  const products = useMemo(() => visibleProducts(menu?.products ?? [], { tab, category: activeCategory, search, mainCategories }), [menu, tab, activeCategory, search, mainCategories]);
+  const emptySide = !search.trim() && activeCategory === 'all' ? tabs.find((t) => t.id === tab)?.name : null; // a side with nothing in it yet
+  const chooseTab = (id) => { rememberTab(id); setCategory('all'); setSearch(''); };
+  const tabInCart = (id) => cart.reduce((n, l) => { const p = thumbOf.get(l.productId); return p && inTab(p, id, mainCategories) ? n + l.qty : n; }, 0);
 
   async function confirm() {
     if (busy || cart.length === 0 || payRes.error || totals.discountError) return; // busy guard stops double taps
@@ -229,20 +243,23 @@ export default function PosCounter({ shopPaper = 80 }) {
       {loadError && <Alert className="mb-4">{loadError}</Alert>}
       <PromoBanner promotion={promo.promotion} upcoming={promo.upcoming} className="mb-4" />
 
-      <div ref={filterRef} className="sticky top-0 z-10 -mx-1 mb-4 grid gap-3 bg-blush px-1 pb-2 pt-1">
+      <div ref={filterRef} className="sticky top-0 z-10 -mx-1 mb-4 grid grid-cols-[minmax(0,1fr)] gap-3 bg-blush px-1 pb-2 pt-1">
+        {tabs.length > 0 && <MainTabs tabs={tabs} active={searchingAll ? null : tab} onChoose={chooseTab} inCart={tabInCart} />}
         <div className="relative max-w-md">
           <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
           <input type="search" placeholder="Search the menu…" aria-label="Search items" value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full rounded-full border-2 border-peach bg-white py-3 pl-12 pr-4 font-medium placeholder:text-graphite/60 focus:border-night focus:outline-none" />
         </div>
+        {searchingAll ? <p className="m-0 pb-2 text-sm text-graphite" role="status">Searching the whole menu. Clear the search to go back.</p> : (
         <div className="slim-scroll -mx-2 flex gap-2 overflow-x-auto px-2 pb-2 pt-1" role="group" aria-label="Categories">
-          {[{ id: 'all', name: 'All' }, ...(menu?.categories ?? [])].map((c) => (
-            <button type="button" key={c.id} aria-pressed={category === c.id} onClick={() => setCategory(c.id)}
-              className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 font-semibold transition-colors ${category === c.id ? 'bg-night text-white' : 'bg-white text-night ring-2 ring-peach hover:ring-rose'}`}>
+          {[{ id: 'all', name: 'All' }, ...pills].map((c) => (
+            <button type="button" key={c.id} aria-pressed={activeCategory === c.id} onClick={() => setCategory(c.id)}
+              className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 font-semibold transition-colors ${activeCategory === c.id ? 'bg-night text-white' : 'bg-white text-night ring-2 ring-peach hover:ring-rose'}`}>
               <span aria-hidden className="text-lg leading-none">{c.id === 'all' ? '✨' : categoryEmoji(c.name)}</span>{c.name}
             </button>
           ))}
         </div>
+        )}
       </div>
 
       <div className="grid items-start gap-6 pb-24 lg:grid-cols-[1fr_390px] lg:pb-0">
@@ -251,8 +268,8 @@ export default function PosCounter({ shopPaper = 80 }) {
           {menu && products.length === 0 && (
             <div className="grid justify-items-center gap-2 rounded-3xl bg-white p-10 text-center">
               <ProductArt name="Fresh juice" className="h-32 w-44 rounded-2xl" />
-              <p className="font-semibold">{menu.products.length === 0 ? 'No active menu items yet' : 'No items match'}</p>
-              <p className="text-graphite">{menu.products.length === 0 ? 'Add items under Menu & Prices.' : 'Try another word or category.'}</p>
+              <p className="font-semibold">{menu.products.length === 0 ? 'No active menu items yet' : emptySide ? `Nothing in ${emptySide} yet` : 'No items match'}</p>
+              <p className="text-graphite">{menu.products.length === 0 ? 'Add items under Menu & Prices.' : emptySide ? 'Put categories under it in Menu Sections, then add items.' : 'Try another word or category.'}</p>
             </div>
           )}
 

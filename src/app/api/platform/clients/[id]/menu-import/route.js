@@ -13,5 +13,7 @@ export const POST = handle(async (request, { params }) => {
   const { file, form } = await readUpload(request, 'file', { maxBytes: MENU_FILE_MAX_BYTES, missing: 'Choose the menu file first.', tooBig: 'This file is too big. A menu sheet should be under 1 MB.' });
   const bytes = new Uint8Array(await file.arrayBuffer());
   const slug = String(form.get('client') ?? ''); // the client the page believes it is importing into; checked against the URL's client
-  return ok(form.get('apply') === 'true' ? await applyMenuImport(admin, id, bytes, slug) : await previewMenuImport(id, bytes, slug));
+  // Where the admin chose to put this menu; both empty = follow the file's own Main Category column.
+  const choice = { id: String(form.get('mainCategoryId') ?? ''), newName: String(form.get('newMainCategory') ?? '') };
+  return ok(form.get('apply') === 'true' ? await applyMenuImport(admin, id, bytes, slug, choice) : await previewMenuImport(id, bytes, slug, choice));
 });
