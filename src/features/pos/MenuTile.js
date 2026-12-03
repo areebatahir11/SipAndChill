@@ -2,6 +2,7 @@
 import ProductThumb from '@/features/products/ProductThumb';
 import { money } from '@/lib/format';
 import { fromMinor, toMinor } from '@/lib/money.mjs';
+import { dealContents, isDeal } from '@/lib/menu/deals.mjs';
 
 /**
  * Columns are sized by the room the grid actually has (not by the browser width), and never narrower than 8.5rem (9.25rem from tablet size up; two tiles per row on a phone):
@@ -16,14 +17,15 @@ export const MENU_GRID = 'grid gap-3 sm:gap-4 grid-cols-[repeat(auto-fill,minmax
 export default function MenuTile({ p, category, promo, qty, onAdd }) {
   const soldOut = p.maxServings === 0;
   const low = !soldOut && p.maxServings !== null && p.maxServings <= 5;
+  const contents = isDeal(p.name, category) ? dealContents(p.description) : []; // what is inside a deal, always visible
   const price = promo.percent ? money(fromMinor(promo.salePrice(toMinor(p.price)))) : money(p.price);
   return (
     <button type="button" disabled={soldOut} onClick={() => onAdd(p)}
-      aria-label={`Add ${p.name}, ${price}${qty ? `, ${qty} in order` : ''}`}
-      className={`group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl bg-white text-left shadow-[0_2px_0_var(--color-peach)] ring-2 transition duration-150 enabled:hover:-translate-y-0.5 enabled:hover:shadow-[0_8px_20px_-6px_rgba(34,40,49,.28)] enabled:active:translate-y-0 enabled:active:scale-[.97] disabled:cursor-not-allowed ${qty ? 'ring-night' : 'ring-transparent'}`}>
+      aria-label={`Add ${p.name}, ${price}${contents.length ? `, includes ${contents.join(', ')}` : ''}${qty ? `, ${qty} in order` : ''}`}
+      className={`group relative flex min-w-0 cursor-pointer flex-col overflow-hidden ${contents.length ? 'col-span-2' : ''} rounded-2xl bg-white text-left shadow-[0_2px_0_var(--color-peach)] ring-2 transition duration-150 enabled:hover:-translate-y-0.5 enabled:hover:shadow-[0_8px_20px_-6px_rgba(34,40,49,.28)] enabled:active:translate-y-0 enabled:active:scale-[.97] disabled:cursor-not-allowed ${qty ? 'ring-night' : 'ring-transparent'}`}>
       <span className="relative block overflow-hidden">
         <ProductThumb id={p.id} name={p.name} version={p.imageVersion} category={category}
-          className={`aspect-[16/11] w-full transition-transform duration-300 group-hover:scale-105 ${soldOut ? 'grayscale' : ''}`} />
+          className={`${contents.length ? 'aspect-[16/9]' : 'aspect-[16/11]'} w-full transition-transform duration-300 group-hover:scale-105 ${soldOut ? 'grayscale' : ''}`} />
         {promo.percent > 0 && !soldOut && <span className="absolute left-2 top-2 rounded-full bg-night px-2 py-0.5 text-[11px] font-bold text-sand">{promo.promotion?.short ?? 'Offer'}</span>}
         {low && <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-night">Only {p.maxServings} left</span>}
         {soldOut && <span className="absolute inset-0 grid place-items-center bg-night/55 text-base font-bold text-white">Out of stock</span>}
@@ -31,7 +33,12 @@ export default function MenuTile({ p, category, promo, qty, onAdd }) {
       </span>
       <span className="grid min-w-0 gap-1.5 p-2.5">
         <span className="line-clamp-2 min-w-0 break-words text-[13.5px] font-semibold leading-tight">{p.name}</span>
-        <span className="flex min-w-0 items-center justify-between gap-1.5">
+        {contents.length > 0 && (
+          <span className="grid gap-0.5 rounded-xl bg-blush px-2.5 py-2">
+            {contents.map((line, i) => <span key={i} className="flex gap-1.5 break-words text-[12.5px] leading-snug text-graphite"><span aria-hidden>•</span>{line}</span>)}
+          </span>
+        )}
+        <span className="mt-auto flex min-w-0 items-center justify-between gap-1.5">
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
             <span className="whitespace-nowrap text-[15px] font-extrabold tracking-tight">{price}</span>
             {promo.percent > 0 && <s className="whitespace-nowrap text-[12px] text-graphite/70" aria-label="regular price">{money(p.price)}</s>}

@@ -32,7 +32,8 @@ export function planMenuImport(items, existing) {
     if (!found) return { ...base, status: 'new' };
     const sameCategory = catKey === null || found.categoryId === (catByKey.get(catKey)?.id ?? '__new__'); // a row with no section never changes the item's current section
     const samePrice = Math.round(Number(found.price) * 100) === Math.round(it.price * 100);
-    return { ...base, productId: found.id, status: sameCategory && samePrice ? 'same' : 'update', oldPrice: Number(found.price), oldCategory: found.categoryName ?? null };
+    const newDescription = Boolean(it.description) && it.description !== (found.description ?? ''); // a blank cell never clears one
+    return { ...base, productId: found.id, newDescription, status: sameCategory && samePrice && !newDescription ? 'same' : 'update', oldPrice: Number(found.price), oldCategory: found.categoryName ?? null };
   });
 
   const categoryMain = {}; // new category name -> the main category it is created under

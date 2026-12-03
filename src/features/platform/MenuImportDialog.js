@@ -26,6 +26,7 @@ function change(r) {
     parts.push(`Price ${money(r.oldPrice)} → ${money(r.price)}`);
   if (r.category && r.oldCategory !== r.category)
     parts.push(`Section ${r.oldCategory ?? "none"} → ${r.category}`);
+  if (r.newDescription) parts.push(`Description: ${r.description}`);
   return <span className="text-[13px]">{parts.join(" · ")}</span>;
 }
 

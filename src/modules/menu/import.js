@@ -31,9 +31,9 @@ async function loadExisting(db, tenantId) {
   const [mainCategories, categories, products] = await Promise.all([
     db.mainCategory.findMany({ where: { tenantId }, select: { id: true, name: true, sortOrder: true } }),
     db.category.findMany({ where: { tenantId }, select: { id: true, name: true, mainCategoryId: true } }),
-    db.product.findMany({ where: { tenantId }, select: { id: true, name: true, price: true, categoryId: true, category: { select: { name: true } } } }),
+    db.product.findMany({ where: { tenantId }, select: { id: true, name: true, description: true, price: true, categoryId: true, category: { select: { name: true } } } }),
   ]);
-  return { mainCategories, categories, products: products.map((p) => ({ id: p.id, name: p.name, price: Number(p.price), categoryId: p.categoryId, categoryName: p.category?.name ?? null })) };
+  return { mainCategories, categories, products: products.map((p) => ({ id: p.id, name: p.name, description: p.description, price: Number(p.price), categoryId: p.categoryId, categoryName: p.category?.name ?? null })) };
 }
 
 /**

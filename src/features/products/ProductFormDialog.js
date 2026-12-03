@@ -36,7 +36,7 @@ export default function ProductFormDialog({ product, categories, mains = [], onS
             </Select>
           </Field>
         </div>
-        <Field label="Description (optional)"><Input value={form.description} onChange={set('description')} /></Field>
+        <Field label="Description (optional)" hint="For a deal, write what is inside, separated by commas. It shows on Take Orders."><Input maxLength={200} value={form.description} onChange={set('description')} placeholder="e.g. 2 Burgers, 1 Fries, 1 Cold Drink" /></Field>
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2.5">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
