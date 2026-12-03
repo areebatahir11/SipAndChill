@@ -207,6 +207,10 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
     await audit({ tenantId: auth.tenantId, userId: auth.user.id, action: 'order.created', entity: 'Order', entityId: order.id, metadata: { orderNo: order.orderNo, dailyNo: order.dailyNo, businessDate: order.businessDate.toISOString().slice(0, 10), total: dec(order.total), discount: dec(order.discount), ...(appliedManualMinor > 0 ? { specialDiscount: fromMinor(appliedManualMinor), ...(manualDiscountPercentH > 0 ? { specialDiscountPercent: manualDiscountPercentH / 100 } : {}) } : {}), paymentStatus: order.paymentStatus, ...(order.payments.length ? { methods: order.payments.map((p) => ({ method: p.method, amount: dec(p.amountApplied), ...(p.reference ? { reference: p.reference } : {}) })) } : {}) } });
     return { order: toOrder(order), duplicate: false };
   } catch (e) {
+    // An item was deleted from the menu while this order was being saved: the whole order rolled back.
+    if (e?.code === 'P2003' && String(e.meta?.field_name ?? e.meta?.constraint ?? '').includes('productId')) {
+      throw new HttpError(400, 'One of the items is not on the menu any more.', 'BAD_PRODUCT');
+    }
     // Two identical requests raced: the loser hits the unique key, rolls back, and returns the winner's order.
     if (isUniqueViolation(e)) {
       const winner = await prisma.order.findUnique({ where: { tenantId_clientRequestId: { tenantId: auth.tenantId, clientRequestId } }, include: orderInclude });
