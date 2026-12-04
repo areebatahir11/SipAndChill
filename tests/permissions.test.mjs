@@ -15,8 +15,9 @@ test('every role only references known permissions', () => {
   for (const role of Object.values(ROLE_DEFAULTS)) for (const c of role.permissions) assert.ok(Object.values(P).includes(c), c);
 });
 
-test('owner holds every permission', () => {
-  assert.equal(perms(ROLE_CODES.OWNER).length, Object.values(P).length);
+test('owner holds every permission except working the kitchen queue (view and setup only there)', () => {
+  const floor = [P.KITCHEN_PREPARE, P.KITCHEN_SERVE];
+  assert.deepEqual([...perms(ROLE_CODES.OWNER)].sort(), Object.values(P).filter((c) => !floor.includes(c)).sort());
 });
 
 test('cashier can sell but cannot manage staff, stock, menu or see financial reports', () => {

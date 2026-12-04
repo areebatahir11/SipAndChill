@@ -50,6 +50,10 @@ model Tenant {
   orders         Order[]
   expenseCategories ExpenseCategory[]
   expenses       Expense[]
+  kitchenStations     KitchenStation[]
+  kitchenRoutes       KitchenRoute[]
+  kitchenStationStaff KitchenStationStaff[]
+  kitchenTickets      KitchenTicket[]
 }
 
 // Per-business settings (one row per tenant). Receipt options are used by Step 7.
@@ -116,7 +120,9 @@ model Membership {
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   role     Role      @relation(fields: [roleId], references: [id])
   sessions Session[]
+  kitchenStations KitchenStationStaff[]
 
+  @@unique([id, tenantId]) // lets a kitchen assignment point at (membership, tenant) together
   @@unique([tenantId, userId])
   @@index([userId])
   @@index([roleId])
@@ -349,6 +355,7 @@ model MainCategory {
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   categories Category[]
   discounts  CategoryDiscount[]
+  kitchenRoute KitchenRoute?
 
   @@unique([tenantId, name])
   @@unique([id, tenantId]) // same reason as Category: a discount on a whole main category is tied to (id, tenantId)
@@ -368,6 +375,7 @@ model Category {
   mainCategory MainCategory? @relation(fields: [mainCategoryId], references: [id], onDelete: SetNull)
   products     Product[]
   discounts    CategoryDiscount[]
+  kitchenRoute KitchenRoute?
 
   @@unique([tenantId, name])
   @@unique([id, tenantId]) // lets CategoryDiscount point at (category, tenant) together: the database itself refuses a discount on another business's category
@@ -489,6 +497,7 @@ model Order {
   items     OrderItem[]
   payments  Payment[]
   movements StockMovement[]
+  kitchenTickets KitchenTicket[]
 
   @@unique([tenantId, orderNo])
   @@unique([tenantId, businessDate, dailyNo])
@@ -585,4 +594,102 @@ model Expense {
   @@index([tenantId, businessDate])
   @@index([tenantId, categoryId])
   @@index([supplierId])
+}
+
+// ---------------------------------------------------------------------------
+// Kitchen Display (KDS). Each business defines its own stations; nothing is preset.
+// Existing tables are not altered: routing, assignments and tickets live in their own tables.
+// ---------------------------------------------------------------------------
+
+model KitchenStation {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  isActive     Boolean  @default(true) // false = no new tickets for this station
+  warnAfterMin Int      @default(5) // ticket timer turns amber
+  lateAfterMin Int      @default(10) // ticket timer turns red
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant  Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  routes  KitchenRoute[]
+  staff   KitchenStationStaff[]
+  tickets KitchenTicket[]
+
+  @@unique([tenantId, name])
+  @@unique([id, tenantId]) // composite foreign keys below make cross-business links impossible
+}
+
+// Which part of the menu a station cooks: exactly one of mainCategoryId / categoryId. A category rule wins over its main category.
+model KitchenRoute {
+  id             String  @id @default(cuid())
+  tenantId       String
+  stationId      String
+  mainCategoryId String?
+  categoryId     String?
+
+  tenant       Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  station      KitchenStation @relation(fields: [stationId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  mainCategory MainCategory?  @relation(fields: [mainCategoryId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  category     Category?      @relation(fields: [categoryId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@unique([mainCategoryId, tenantId])
+  @@unique([categoryId, tenantId])
+  @@index([tenantId])
+  @@index([stationId])
+}
+
+// Kitchen staff limited to particular stations. Someone with no row here sees every station of their own business.
+model KitchenStationStaff {
+  stationId    String
+  membershipId String
+  tenantId     String
+
+  tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  station    KitchenStation @relation(fields: [stationId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  membership Membership     @relation(fields: [membershipId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@id([stationId, membershipId])
+  @@index([membershipId])
+}
+
+// One ticket per station per order. status: NEW -> PREPARING -> READY -> SERVED, or CANCELLED.
+model KitchenTicket {
+  id           String    @id @default(cuid())
+  tenantId     String
+  orderId      String
+  stationId    String? // null only after a station was deleted
+  stationName  String // snapshot
+  status       String    @default("NEW")
+  otherItems   Int       @default(0) // quantity in the same order that this station does not make
+  createdAt    DateTime  @default(now())
+  acceptedAt   DateTime?
+  readyAt      DateTime?
+  servedAt     DateTime?
+  cancelledAt  DateTime?
+  cancelSeenAt DateTime? // the kitchen confirmed it saw the cancellation
+  updatedAt    DateTime  @updatedAt
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order   Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  station KitchenStation?     @relation(fields: [stationId], references: [id], onDelete: SetNull)
+  items   KitchenTicketItem[]
+
+  @@unique([orderId, stationId])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, createdAt])
+  @@index([stationId])
+}
+
+// Snapshot of what to make: later menu edits never change a ticket already in the kitchen.
+model KitchenTicketItem {
+  id       String  @id @default(cuid())
+  ticketId String
+  name     String
+  details  String? // deal contents
+  quantity Int
+
+  ticket KitchenTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
 }

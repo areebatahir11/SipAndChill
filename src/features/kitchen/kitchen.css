@@ -1,0 +1,6 @@
+/* A ticket nobody has acknowledged keeps pulsing so it is noticed across a busy kitchen. */
+@keyframes kds-ring { 0%, 100% { box-shadow: 0 0 0 0 rgb(138 53 88 / 0.55); } 50% { box-shadow: 0 0 0 8px rgb(138 53 88 / 0.08); } }
+.kds-ring { animation: kds-ring 1.4s ease-in-out infinite; }
+
+/* Full screen on a large kitchen display: everything bigger, readable from a distance. */
+@media (min-width: 1700px) { .kds-focus { zoom: 1.3; } }

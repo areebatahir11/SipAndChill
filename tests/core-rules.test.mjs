@@ -108,10 +108,10 @@ test('inventory staff: stock only, no sales or money', () => {
   for (const c of [P.ORDERS_CREATE, P.ORDERS_VIEW, P.PAYMENTS_RECORD, P.REPORTS_VIEW, P.DASHBOARD_VIEW, P.USERS_MANAGE, P.SETTINGS_MANAGE, P.ORDERS_CANCEL]) assert.ok(!held.includes(c), c);
 });
 
-test('manager cannot change settings or read the audit log; owner has everything', () => {
+test('manager cannot change settings or read the audit log; owner has everything except working the kitchen queue', () => {
   const mgr = ROLE_DEFAULTS[ROLE_CODES.MANAGER].permissions;
   assert.ok(!mgr.includes(P.SETTINGS_MANAGE) && !mgr.includes(P.AUDIT_VIEW) && mgr.includes(P.USERS_MANAGE));
-  assert.equal(ROLE_DEFAULTS[ROLE_CODES.OWNER].permissions.length, Object.keys(P).length);
+  assert.equal(ROLE_DEFAULTS[ROLE_CODES.OWNER].permissions.length, Object.keys(P).length - 2); // kitchen.prepare, kitchen.serve
 });
 
 test('hierarchy: you manage only ranks below yours', () => {

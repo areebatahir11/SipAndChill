@@ -33,7 +33,7 @@ API handlers call `requireApi(request, permission)`, parse with zod, and delegat
 Tenant always comes from the session, never from the request.
 
 ## Roles
-Owner 100 > Manager 70 > Cashier / Inventory Staff 30. You manage only accounts ranked below you (owners may also manage owners). Enforced in `src/modules/users/service.js`.
+Owner 100 > Manager 70 > Cashier / Inventory Staff / Kitchen Staff 30. You manage only accounts ranked below you (owners may also manage owners). Enforced in `src/modules/users/service.js`.
 
 ## PearlSolutions super admin (Step 4)
 - Sign in at `/login` with the `SEED_PLATFORM_*` account. Platform admins have **no business membership**: their session
@@ -100,6 +100,9 @@ Business day = Pakistan time (UTC+5), set in `src/lib/orders/dates.mjs`. Invento
 - *First-time hardware checklist:* connect on `/printer` -> Print test slip (ruler lines must fit) -> make a sale -> confirm cut and drawer -> unplug the cable and sell once to see the error message -> reconnect and Print again.
 
 **Known limits (Version 1):** no discounts or tax workflow (columns reserved); recipe quantities are in each ingredient's own unit (no unit conversion); cash only; cancelling does not track a refund; no "pending" order state (the counter confirms and pays immediately).
+
+## Kitchen Display (KDS)
+Per-business kitchen stations, a live kitchen screen (`/kitchen`) and counter status. Setup, permissions and the **deploy order** are in `docs/KITCHEN_DISPLAY.md`.
 
 ## Expenses (daily spending)
 One new sidebar page, **Expenses**, for the Business Owner and Managers. Everything else lives in existing screens.

@@ -8,6 +8,7 @@ import { methodLabel, settlePayments } from '@/lib/payments.mjs';
 import { activePromotion, currentOrUpcoming } from '@/lib/promotions/promotions.mjs';
 import { priceLines } from '@/lib/promotions/category-discounts.mjs';
 import { loadCategoryDiscounts } from '@/modules/menu/category-discounts';
+import { cancelKitchenTickets, createKitchenTickets, loadKitchenRoutes } from '@/modules/kitchen/routing';
 import { combinedDiscountLabel, hasSpecialDiscount, manualDiscountProblem, percentDiscountLabel, percentDiscountMinor, percentDiscountProblem } from '@/lib/promotions/manual-discount.mjs';
 import { consumption, fromMilli, maxServings, mergeLines, toMilli } from '@/lib/orders/recipe.mjs';
 import { businessDay, parseBusinessDay } from '@/lib/orders/dates.mjs';
@@ -139,9 +140,10 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
   // Both reads are independent, so they go out together: the offers cost no extra waiting. (Inside the transaction below
   // every query would run one after another on a single connection, which is why they are loaded here.)
   const priceNow = new Date();
-  const [existing, categoryDiscounts] = await Promise.all([
+  const [existing, categoryDiscounts, kitchenRoutes] = await Promise.all([
     prisma.order.findUnique({ where: { tenantId_clientRequestId: { tenantId: auth.tenantId, clientRequestId } }, include: orderInclude }),
     loadCategoryDiscounts(prisma, auth.tenantId, { now: priceNow }),
+    loadKitchenRoutes(auth.tenantId), // empty for shops without a kitchen screen
   ]);
   if (existing) return { order: toOrder(existing), duplicate: true };
 
@@ -218,6 +220,8 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
         }
         await tx.stockMovement.create({ data: { tenantId: auth.tenantId, ingredientId, type: 'USAGE', quantity: `-${qty}`, note: `Order #${dailyNo} (${businessDate.toISOString().slice(0, 10)})`, userId: auth.user.id, orderId: created.id } });
       }
+      // 6. Kitchen tickets: saved with the order, so a confirmed order can never miss its kitchen.
+      await createKitchenTickets(tx, auth, created, lines, byId, kitchenRoutes);
       return created;
     }, TX);
 
@@ -405,6 +409,7 @@ export async function cancelOrder(auth, id, { reason, restock }) {
     const o = await findOrder(auth, id, tx);
     const flipped = await tx.order.updateMany({ where: { id, tenantId: auth.tenantId, status: 'COMPLETED' }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: reason } });
     if (flipped.count === 0) throw new HttpError(409, 'This order is already cancelled.', 'ALREADY_CANCELLED');
+    await cancelKitchenTickets(tx, auth.tenantId, id); // the kitchen must stop cooking it
     if (restock) {
       // Restore exactly what THIS order deducted (not today's recipe, which may have changed).
       const used = await tx.stockMovement.findMany({ where: { tenantId: auth.tenantId, orderId: id, type: 'USAGE' }, orderBy: { ingredientId: 'asc' } });

@@ -14,6 +14,7 @@ import PrintAttentionBanner from '@/features/printing/PrintAttentionBanner';
 import PrintReceiptButton from '@/features/printing/PrintReceiptButton';
 import PrinterStatusButton from '@/features/printing/PrinterStatusButton';
 import MainTabs from './MainTabs';
+import CounterKitchenStatus from '@/features/kitchen/CounterKitchenStatus';
 import { dealContents, isDeal } from '@/lib/menu/deals.mjs';
 import useMainTab from './useMainTab';
 import MenuTile, { MENU_GRID } from './MenuTile';
@@ -236,6 +237,7 @@ export default function PosCounter({ shopPaper = 80 }) {
         {canPrint && <PrinterStatusButton shopPaper={shopPaper} />}
       </PageHeader>
       {canPrint && <PrintAttentionBanner />}
+      <CounterKitchenStatus refreshKey={done?.order.id} />
       {loadError && <Alert className="mb-4">{loadError}</Alert>}
       <PromoBanner promotion={pricing.promotion} upcoming={pricing.upcoming} className="mb-4" />
       <CategoryOfferBanner running={pricing.running} upcoming={pricing.upcomingDiscounts} className="mb-4" />
