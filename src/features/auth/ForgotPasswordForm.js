@@ -55,7 +55,7 @@ export default function ForgotPasswordForm() {
         <Button type="submit" variant="primary" size="lg" disabled={busy}>{busy ? 'Updating password…' : 'Verify code and reset password'}</Button>
         <Button type="button" variant="ghost" onClick={() => { setStage('email'); setOtp(''); setNewPassword(''); setConfirm(''); setError(''); setMessage(''); }}>Use a different email / request another code</Button>
       </Form>}
-      {stage === 'done' && <div className="mt-5 grid gap-4"><Alert tone="success">{message}</Alert><Link href="/login" className="inline-flex justify-center rounded-[10px] border border-slate bg-slate px-4 py-3 font-medium text-blush">Go to sign in</Link></div>}
+      {stage === 'done' && <div className="mt-5 grid gap-4"><Alert tone="success">{message}</Alert><Link href="/login" className="inline-flex justify-center rounded-full border border-night bg-night px-5 py-3.5 font-semibold text-white">Go to sign in</Link></div>}
     </AuthCard>
   );
 }

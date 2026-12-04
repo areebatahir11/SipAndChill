@@ -33,7 +33,7 @@ export default function PrintAttentionBanner() {
   const confirm = async (id) => { await reportPrint(id, 'confirmed'); load(); };
 
   return (
-    <section role="alert" aria-label="Receipts to check" className="mb-4 rounded-[10px] border-l-4 border-graphite bg-peach px-4 py-3 text-night">
+    <section role="alert" aria-label="Receipts to check" className="mb-4 rounded-3xl border border-rose bg-petal px-5 py-3.5 text-night">
       <p className="m-0 font-semibold">
         {data.count === 1 ? '1 receipt did not print' : `${data.count} receipts did not print`}
         <span className="ml-2 font-normal text-graphite">Check the printer (power, paper, cable), then press Print again.</span>

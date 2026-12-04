@@ -71,7 +71,7 @@ export default function PrintControls({ orderId, width, autoprint, model }) {
     return () => { clearTimeout(t); window.removeEventListener('afterprint', close); };
   }, [autoprint, hydrated, direct, model, width, printer]);
 
-  const btn = 'rounded-[10px] border px-4 py-2 font-medium disabled:opacity-60';
+  const btn = 'rounded-full border px-4 py-2 font-semibold disabled:opacity-60';
   const busy = status.state === 'printing';
   return (
     <div className="no-print toolbar">

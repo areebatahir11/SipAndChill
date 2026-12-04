@@ -16,18 +16,18 @@ const STATUS_PILL = { PAID: ['ok', 'Paid'], PARTIAL: ['neutral', 'Partially paid
 
 const TONES = {
   dark: {
-    label: 'text-sand', muted: 'text-sand/80', card: 'bg-slate/70',
-    field: 'border-slate bg-night text-white placeholder:text-sand/40 focus:border-rose',
-    chip: 'bg-slate text-white hover:bg-rose hover:text-night',
-    on: 'bg-rose text-night', off: 'bg-slate text-white hover:bg-slate/70',
-    error: 'bg-rose/15 text-rose',
+    label: 'text-sand', muted: 'text-white/70', card: 'bg-white/10',
+    field: 'border-white/15 bg-night/60 text-white placeholder:text-white/40 focus:border-sand',
+    chip: 'bg-white/10 text-white hover:bg-sand hover:text-night',
+    on: 'bg-sand text-night', off: 'bg-white/10 text-white hover:bg-white/20',
+    error: 'bg-rose text-berry',
   },
   light: {
-    label: 'text-night', muted: 'text-graphite', card: 'bg-blush/70',
-    field: 'border-peach bg-white text-night placeholder:text-graphite/50 focus:border-night',
-    chip: 'bg-blush text-night hover:bg-rose',
-    on: 'bg-night text-white', off: 'bg-blush text-night ring-1 ring-peach hover:bg-peach/40',
-    error: 'bg-rose/25 text-night',
+    label: 'text-night', muted: 'text-graphite', card: 'bg-blush',
+    field: 'border-peach bg-white text-night placeholder:text-graphite/50 focus:border-falsa',
+    chip: 'bg-blush text-night hover:bg-sand',
+    on: 'bg-night text-white', off: 'bg-blush text-night ring-1 ring-peach hover:bg-mint',
+    error: 'bg-petal text-berry',
   },
 };
 

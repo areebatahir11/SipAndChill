@@ -28,9 +28,9 @@ export default async function DashboardLayout({ children }) {
       ) : step === 'terms' ? (
         <main className="mx-auto w-full max-w-[760px] p-4 pt-10 md:p-6 md:pt-14"><TermsGate /></main>
       ) : (
-        <div className="grid min-h-screen md:grid-cols-[264px_1fr]">
+        <div className="min-h-screen lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
           <Sidebar />
-          <main className="w-full min-w-0 max-w-[1200px] p-4 md:p-8">
+          <main className="mx-auto w-full min-w-0 max-w-[1320px] p-3 md:p-5 lg:p-6 lg:pt-3">
             <PlanBanner plan={plan} isOwner={isOwner} />
             {children}
           </main>

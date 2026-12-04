@@ -4,7 +4,7 @@ import { PRESETS, PRESET_LABELS } from '@/lib/orders/dates.mjs';
 /** Server-rendered, reused by the Sales Summary and Expenses (`basePath`); `keep` carries other filters (e.g. category) across. Presets are links, "pick dates" is a plain GET form. One date = that single day. */
 export default function RangeFilter({ range, basePath = '/', keep = {} }) {
   return (
-    <div className="mb-6 grid gap-3">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-3xl border border-peach/80 bg-white p-4 shadow-soft">
       <nav aria-label="Choose a period" className="flex flex-wrap gap-2">
         {PRESETS.filter((p) => p !== 'custom').map((p) => (
           <ButtonLink key={p} href={`${basePath}?${new URLSearchParams({ ...keep, range: p })}`} size="sm" variant={range.preset === p ? 'primary' : 'secondary'} aria-current={range.preset === p ? 'page' : undefined}>{PRESET_LABELS[p]}</ButtonLink>

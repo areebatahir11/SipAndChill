@@ -24,7 +24,7 @@ function labels(key, bucket, count) {
 }
 
 /**
- * One series, on purpose: sales. Rose bars, the best one in dark. Dependency-free SVG; every bar has a
+ * One series, on purpose: sales. Violet-tint bars, the best one in jamun. Dependency-free SVG; every bar has a
  * hover/readable <title>, and the best bar is also spelled out in words under the chart.
  */
 export default function SalesChart({ points, bucket }) {
@@ -51,7 +51,7 @@ export default function SalesChart({ points, bucket }) {
           return (
             <g key={p.key}>
               <title>{`${l.full}: ${money(p.sales)} from ${p.orders} order${p.orders === 1 ? '' : 's'}`}</title>
-              <rect x={x} y={y(p.sales)} width={bw} height={Math.max(H - PAD.b - y(p.sales), p.sales > 0 ? 2 : 0)} fill={isBest ? 'var(--color-slate)' : 'var(--color-rose)'} rx="4" />
+              <rect x={x} y={y(p.sales)} width={bw} height={Math.max(H - PAD.b - y(p.sales), p.sales > 0 ? 2 : 0)} fill={isBest ? 'var(--color-night)' : 'var(--color-taupe)'} rx="6" />
               {withAmounts && p.sales > 0 && <text x={x + bw / 2} y={y(p.sales) - 6} textAnchor="middle" fontSize="11" fontWeight="600" fill="var(--color-graphite)">{compact(p.sales)}</text>}
               {i % every === 0 && l.short && <text x={x + bw / 2} y={H - 10} textAnchor="middle" fontSize="11" fill="var(--color-graphite)">{l.short}</text>}
             </g>
@@ -60,7 +60,7 @@ export default function SalesChart({ points, bucket }) {
       </svg>
       {best && (
         <figcaption className="mt-1 text-[13px] text-graphite">
-          <i className="mr-1.5 inline-block size-2.5 rounded-sm bg-slate" />
+          <i className="mr-1.5 inline-block size-2.5 rounded-full bg-night" />
           Best {bucket === 'hour' ? 'hour' : bucket === 'day' ? 'day' : bucket}: <b className="text-night">{labels(best.key, bucket, count).full}</b> ({money(best.sales)}). Hover a bar to see its details.
         </figcaption>
       )}

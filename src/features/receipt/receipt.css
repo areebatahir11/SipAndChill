@@ -2,9 +2,9 @@
    Printers cannot print on the whole paper: 58mm paper prints about 48mm, 80mm paper about 72mm, and many drivers shave off a bit more.
    So the receipt is drawn clearly INSIDE that area (44mm / 68mm). --receipt-trim lets the cashier make it narrower or wider on this
    device (PrintControls "Narrower / Wider") if the right edge is still cut. */
-.receipt-page { min-height: 100vh; background: #e9e4dc; padding: 16px; }
+.receipt-page { min-height: 100vh; background: #ece7f4; padding: 16px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto 16px; }
-.toolbar .hint { flex-basis: 100%; margin: 0; color: #4a4a4a; font-size: 13px; }
+.toolbar .hint { flex-basis: 100%; margin: 0; color: #675b7b; font-size: 13px; }
 
 .receipt { margin: 0 auto; background: #fff; color: #000; padding: 4mm 2mm 8mm; box-shadow: 0 2px 10px rgba(0,0,0,.2); box-sizing: border-box;
   font-family: ui-monospace, "Cascadia Mono", "Courier New", monospace; font-size: 12px; line-height: 1.35; }

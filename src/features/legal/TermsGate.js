@@ -26,7 +26,7 @@ export default function TermsGate() {
         <h1 className="text-[26px] font-semibold tracking-tight">Before you start</h1>
         <p className="text-graphite">Please read and accept the Terms & Conditions to open your business account.</p>
       </div>
-      <div className="max-h-[52vh] overflow-y-auto rounded-[10px] border border-peach bg-blush/40 p-4" tabIndex={0} aria-label="Terms and Conditions">
+      <div className="max-h-[52vh] overflow-y-auto rounded-2xl border border-peach bg-blush/40 p-4" tabIndex={0} aria-label="Terms and Conditions">
         <TermsDocument />
       </div>
       <label className="flex items-start gap-2.5 text-sm font-medium text-slate">

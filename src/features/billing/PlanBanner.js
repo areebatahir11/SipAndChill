@@ -2,8 +2,8 @@ import Link from 'next/link';
 import { managerNotice, planSentence } from './plan-ui';
 
 const tones = {
-  warn: 'border-graphite bg-peach text-night',
-  alert: 'border-night bg-graphite text-blush',
+  warn: 'border-rose bg-petal text-night',
+  alert: 'border-berry bg-berry text-white',
 };
 
 /**
@@ -16,15 +16,15 @@ export default function PlanBanner({ plan, isOwner }) {
   const alert = plan.tone === 'alert';
   const manager = isOwner ? null : managerNotice(plan);
   return (
-    <div role={alert ? 'alert' : 'status'} className={`mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-2xl border-l-4 px-4 py-3 ${tones[plan.tone]}`}>
+    <div role={alert ? 'alert' : 'status'} className={`mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-3xl border px-5 py-3.5 ${tones[plan.tone]}`}>
       <p className="m-0 min-w-0">
         <b className="mr-2 font-semibold">{manager ? manager.headline : plan.headline}.</b>
-        <span className={alert ? 'text-sand' : 'text-graphite'}>
+        <span className={alert ? 'text-rose' : 'text-graphite'}>
           {isOwner ? planSentence(plan) : manager.text}
         </span>
       </p>
       {isOwner && (
-        <Link href="/billing" className={`whitespace-nowrap rounded-[10px] border px-3.5 py-1.5 text-[13.5px] font-medium transition-colors ${alert ? 'border-sand text-sand hover:bg-night' : 'border-graphite text-night hover:bg-graphite hover:text-blush'}`}>
+        <Link href="/billing" className={`whitespace-nowrap rounded-full border px-4 py-1.5 text-[13.5px] font-medium transition-colors ${alert ? 'border-rose bg-rose text-night hover:bg-white' : 'border-night bg-night text-white hover:bg-slate'}`}>
           View plan &amp; how to pay
         </Link>
       )}
