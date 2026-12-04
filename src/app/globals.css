@@ -1,40 +1,141 @@
 @import "tailwindcss";
 
-/* Sip&Chill design tokens. Re-branding a tenant later = changing these variables.
-   Roles: night = sidebar | sand = active item | slate = primary buttons | blush = page background
-          peach = lines/hover | rose = accents | taupe = input borders | graphite = secondary text */
+/*
+ * PearlSolutions theme: "Jamun & Pista"
+ * Four colours: JAMUN (deep plum) - FALSA (soft violet) - PISTA (pastel pistachio) - GUAVA (pastel pink).
+ * Everything else is a tint or shade of those four. Re-colouring the app later = changing these variables.
+ *
+ * Token names are kept from the previous theme so every screen picks up the new colours:
+ *   night = JAMUN: sidebar, headings, text, primary buttons     slate = raised surface on jamun
+ *   falsa = FALSA: focus, links, chart bars, hover accents       sand  = PISTA: confirm / success / active
+ *   rose  = GUAVA: counts, offers, highlights                    blush = page background (airy white)
+ *   wash = soft inner surface on white cards
+ *   peach = hairlines                                            taupe = input borders, quiet text on jamun
+ *   graphite = secondary text      berry = deep guava, problems  moss  = deep pista, good news
+ */
 @theme {
-  --color-blush: #FFFAF3;
-  --color-peach: #dfd0b8;
-  --color-rose:  #E5DDC5;
-   /* --color-blush: #fff5f5;
-  --color-peach: #f7d6d0;
-  --color-rose: #e2b4bd; */
-  --color-graphite: #4a4a4a;
-  --color-night: #222831;
-  --color-slate: #393e46;
-  --color-taupe: #948979;
-  --color-sand: #dfd0b8;
+  --color-night: #2c1d44;
+  --color-slate: #463263;
+  --color-falsa: #6d5791;
+  --color-sand: #cfe0c0;
+  --color-rose: #f1c5c0;
+  --color-blush: #fffdfd;
+  --color-wash: #faf4f6;
+  --color-peach: #f1e7ee;
+  --color-taupe: #ab9cc4;
+  --color-graphite: #675b7b;
+  --color-berry: #8a3558;
+  --color-moss: #47683c;
+  --color-mint: #eff7e9;
+  --color-petal: #fdeeec;
+
   --font-sans: var(--font-ui), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-head), var(--font-ui), "Segoe UI", system-ui, sans-serif;
+
+  --shadow-soft: 0 1px 3px rgb(109 87 145 / 0.08), 0 14px 32px -18px rgb(109 87 145 / 0.34);
+  --shadow-lift: 0 18px 34px -18px rgb(44 29 68 / 0.45);
 }
 
 @layer base {
   body { @apply bg-blush font-sans text-[15px] leading-normal text-night antialiased; font-feature-settings: 'tnum' 1; } /* tnum: digits line up in price columns */
-  h1, h2, h3 { letter-spacing: -0.02em; }
-  :focus-visible { outline: 3px solid var(--color-taupe); outline-offset: 2px; }
+  h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.02em; }
+  :focus-visible { outline: 3px solid var(--color-falsa); outline-offset: 2px; }
+  ::selection { background: var(--color-rose); color: var(--color-night); }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--color-falsa); }
 }
 
+/* On shorter laptop screens the sidebar drops its small hint lines, so every menu link fits without scrolling. */
+@media (min-width: 1024px) and (max-height: 900px) { .nav-hint { display: none; } .nav-icon { width: 2rem; height: 2rem; } }
+
+/* Jamun surface with a soft violet bloom: sidebar, order panel, feature cards. */
+.jamun {
+  background-color: var(--color-night);
+  background-image:
+    radial-gradient(120% 60% at 0% 0%, rgb(109 87 145 / 0.45), transparent 60%),
+    radial-gradient(90% 40% at 100% 100%, rgb(138 53 88 / 0.28), transparent 70%);
+}
+
+/* The pastel page header: pistachio poured into guava. */
+.pour { background-image: linear-gradient(105deg, var(--color-mint) 0%, #ffffff 48%, var(--color-petal) 100%); }
+
+/* Order total drawn as a tear-off ticket: a punched notch on each side and a perforation line. */
+.ticket { position: relative; -webkit-mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat; }
+
 /* Slim, rounded scrollbar (used on the category pills row, where a wide row can scroll sideways). */
-.slim-scroll { scrollbar-width: thin; scrollbar-color: var(--color-rose) transparent; }
-.slim-scroll::-webkit-scrollbar { height: 6px; }
+.slim-scroll { scrollbar-width: thin; scrollbar-color: var(--color-taupe) transparent; }
+.slim-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
 .slim-scroll::-webkit-scrollbar-track { background: transparent; }
-.slim-scroll::-webkit-scrollbar-thumb { background: var(--color-rose); border-radius: 999px; }
-.slim-scroll::-webkit-scrollbar-thumb:hover { background: var(--color-taupe); }
+.slim-scroll::-webkit-scrollbar-thumb { background: var(--color-taupe); border-radius: 999px; }
+.slim-scroll::-webkit-scrollbar-thumb:hover { background: var(--color-falsa); }
 
 /* The count badge on a menu tile springs when its number changes (one small "yes, added" signal). */
 @keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
 .pop { animation: pop .28s ease-out; }
 
+/* Dialogs and the mobile menu open with a short movement, so the eye sees where they came from. */
+@keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .2s ease-out; }
+@keyframes slide-in { from { transform: translateX(-100%); } to { transform: none; } }
+.slide-in { animation: slide-in .22s ease-out; }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
+}
+
+/* ------------------------------------------------------------------------------------------------
+ * Surfaces and hovers. Written here once, so every screen follows without editing any component.
+ * (These rules sit outside @layer on purpose: that lets them win over the utility classes.)
+ * ------------------------------------------------------------------------------------------------ */
+
+/* The page is almost white, so soft blocks INSIDE white cards use a slightly deeper tint to stay visible. */
+.bg-white .bg-blush { background-color: var(--color-wash); }
+
+:root {
+  --glow: 0 14px 26px -12px rgb(109 87 145 / 0.50), 0 6px 14px -8px rgb(214 112 128 / 0.35);        /* violet + guava shadow */
+  --glow-press: 0 5px 12px -8px rgb(109 87 145 / 0.55);
+  --glow-on-jamun: 0 12px 24px -12px rgb(241 197 192 / 0.55), 0 4px 12px -8px rgb(207 224 192 / 0.40); /* light glow on dark panels */
+  --hover-light: linear-gradient(120deg, #eef5e8 0%, #fff7f4 50%, #fbe6e5 100%);                      /* pista into guava */
+  --hover-jamun: linear-gradient(120deg, #2c1d44 0%, #55407a 65%, #7a4a72 100%);                      /* jamun into falsa */
+  --hover-pista: linear-gradient(120deg, #dcebcf 0%, #eae4d2 50%, #f6d0cb 100%);
+}
+
+/* Hover effects only where there is a real pointer, so nothing stays "stuck" after a tap on a phone or tablet. */
+@media (hover: hover) {
+  /* Every rounded button and button-like link lifts on a soft coloured shadow. */
+  :is(button, a)[class*="rounded"] { transition: translate .18s ease, box-shadow .18s ease, background-color .18s ease, border-color .18s ease, color .18s ease; }
+  :is(button:not(:disabled), a)[class*="rounded"]:hover { translate: 0 -2px; box-shadow: var(--glow); }
+  :is(button:not(:disabled), a)[class*="rounded"]:active { translate: 0 0; box-shadow: var(--glow-press); }
+
+  /* Light buttons, chips and menu tiles */
+  :is(button:not(:disabled), a):is(.bg-white, .bg-blush, .bg-mint, .bg-transparent):hover { background-image: var(--hover-light); border-color: var(--color-rose); color: var(--color-night); }
+  /* Dark buttons */
+  :is(button:not(:disabled), a):is(.bg-night, .bg-slate):hover { background-image: var(--hover-jamun); border-color: transparent; color: #fff; }
+  /* Pistachio buttons (Confirm order, Recipe, New order) */
+  :is(button:not(:disabled), a).bg-sand:hover { background-image: var(--hover-pista); border-color: var(--color-rose); color: var(--color-night); }
+
+  /* Buttons that sit on the jamun sidebar and order panel glow instead of casting a dark shadow. */
+  .jamun :is(button:not(:disabled), a)[class*="rounded"]:hover { box-shadow: var(--glow-on-jamun); }
+  .jamun :is(button:not(:disabled), a)[class*="bg-white/"]:hover { background-image: linear-gradient(120deg, rgb(109 87 145 / 0.85), rgb(138 53 88 / 0.65)); border-color: transparent; color: #fff; }
+
+  /* Sidebar links slide forward a little. */
+  .jamun nav a:hover { translate: 3px 0; }
+  .jamun nav a:not([aria-current]):hover { background-image: linear-gradient(100deg, rgb(109 87 145 / 0.75), rgb(138 53 88 / 0.45)); }
+
+  /* Cards float up. Tables and tab bars only deepen their shadow, so rows and buttons do not move under the pointer. */
+  div.shadow-soft { transition: translate .2s ease, box-shadow .2s ease, border-color .2s ease; }
+  div.shadow-soft:hover { box-shadow: var(--glow); border-color: var(--color-rose); }
+  div.shadow-soft:not(.pour, [role="group"], :has(table, input, select)):hover { translate: 0 -2px; }
+  div.shadow-soft.jamun:hover { border-color: var(--color-falsa); }
+
+  /* Table rows, form fields and text links */
+  tbody > tr:hover > td { background-color: #fdf0ee !important; }
+  :is(input:not([type="checkbox"], [type="radio"]), select, textarea):not(:disabled, :focus):hover { border-color: var(--color-taupe); box-shadow: 0 8px 18px -12px rgb(109 87 145 / 0.55); }
+  a:not([class*="rounded"]):hover { color: var(--color-falsa); }
+  .jamun a:not([class*="rounded"]):hover { color: var(--color-rose); }
+}
+
+/* Airy page: almost white, with two very faint pastel washes so it does not look flat. */
+body, div.sticky.bg-blush {
+  background-image: radial-gradient(60rem 36rem at 100% 0%, rgb(241 197 192 / 0.20), transparent 70%), radial-gradient(52rem 36rem at 25% 100%, rgb(207 224 192 / 0.22), transparent 70%);
+  background-attachment: fixed;
 }

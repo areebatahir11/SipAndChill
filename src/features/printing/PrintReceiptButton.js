@@ -3,7 +3,7 @@ import { useState } from 'react';
 import usePrinter from './usePrinter';
 
 const SMALL = 'px-3 py-1 text-[13.5px]';
-const LINK = 'inline-flex items-center rounded-[10px] border border-slate bg-slate px-4 py-2 font-medium text-blush hover:bg-night';
+const LINK = 'inline-flex items-center rounded-full border border-night bg-night px-5 py-2 font-semibold text-white hover:bg-slate';
 
 /** "Print receipt": straight to the connected thermal printer, or the print page when none is connected on this device. */
 export default function PrintReceiptButton({ orderId, autoprint = false, label = 'Print receipt', size }) {

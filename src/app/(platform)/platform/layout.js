@@ -5,9 +5,9 @@ import { requirePlatformPage } from '@/lib/auth/platform-guard';
 export default async function PlatformLayout({ children }) {
   const { user } = await requirePlatformPage();
   return (
-    <div className="grid min-h-screen md:grid-cols-[264px_1fr]">
+    <div className="min-h-screen lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
       <PlatformSidebar user={user} />
-      <main className="w-full min-w-0 max-w-[1200px] p-4 md:p-8">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-[1320px] p-3 md:p-5 lg:p-6 lg:pt-3">{children}</main>
     </div>
   );
 }

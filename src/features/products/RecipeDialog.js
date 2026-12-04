@@ -51,7 +51,7 @@ export default function RecipeDialog({ product, canEdit, onSaved, onClose }) {
         ))}
         {canEdit && lines && <Button variant="ghost" onClick={() => setLines((ls) => [...ls, { ingredientId: '', quantity: '' }])}>+ Add ingredient</Button>}
         {lines && (
-          <p className="rounded-[10px] bg-blush px-3 py-2 text-sm">
+          <p className="rounded-2xl bg-blush px-3 py-2 text-sm">
             Cost per serving <b>{money(Math.round(cost * 100) / 100)}</b> · Price <b>{money(product.price)}</b> · Margin <b>{margin}%</b>
           </p>
         )}

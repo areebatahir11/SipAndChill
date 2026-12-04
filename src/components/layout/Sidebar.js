@@ -3,6 +3,7 @@ import { ROUTE_ACCESS } from '@/lib/permissions/codes.mjs';
 import { Button } from '@/components/ui';
 import { useAuth } from './AuthProvider';
 import NavLink from './NavLink';
+import NavShell from './NavShell';
 import TenantLogo from './TenantLogo';
 import { signOut } from './sign-out';
 import PlanChip from '@/features/billing/PlanChip';
@@ -11,23 +12,13 @@ export default function Sidebar() {
   const { user, tenant, role, can } = useAuth();
 
   return (
-    <aside className="flex flex-col gap-5 bg-night px-4 pb-5 pt-6 text-sand md:sticky md:top-0 md:h-screen">
-      <div className="px-1.5">
+    <NavShell title={tenant.name}>
+      <div className="px-1">
         <TenantLogo tenant={tenant} />
-        <small className={`mt-1.5 block text-[13px] text-taupe ${tenant.logoVersion ? 'text-center' : 'ml-7'}`}>Shop manager</small>
+        <small className={`mt-1.5 block text-[12.5px] text-taupe ${tenant.logoVersion ? 'text-center' : 'ml-[52px]'}`}>Shop manager</small>
       </div>
 
-      <div className="flex items-center gap-3 rounded-2xl bg-slate p-3">
-        <div className="grid size-10 flex-none place-items-center rounded-full bg-taupe font-bold text-night">
-          {user.name.slice(0, 1).toUpperCase()}
-        </div>
-        <div className="leading-tight">
-          <b className="block text-blush">{user.name}</b>
-          <small>{role.name}</small>
-        </div>
-      </div>
-
-      <nav className="flex flex-1 flex-col gap-1 overflow-y-auto">
+      <nav className="slim-scroll -mr-2 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto pr-2">
         {ROUTE_ACCESS.filter((n) => n.menu !== false && can(n.any)).map((n) => (
           <NavLink key={n.href} href={n.href} hint={n.hint} exact={n.href === '/'}>{n.label}</NavLink>
         ))}
@@ -35,7 +26,18 @@ export default function Sidebar() {
       </nav>
 
       <PlanChip />
-      <Button variant="sidebar" onClick={signOut}>Log out</Button>
-    </aside>
+      <div className="grid gap-2.5 rounded-3xl bg-white/8 p-3">
+        <div className="flex items-center gap-3">
+          <div className="grid size-10 flex-none place-items-center rounded-full bg-rose font-display text-lg font-bold text-night">
+            {user.name.slice(0, 1).toUpperCase()}
+          </div>
+          <div className="min-w-0 leading-tight">
+            <b className="block truncate text-white">{user.name}</b>
+            <small className="text-taupe">{role.name}</small>
+          </div>
+        </div>
+        <Button variant="sidebar" size="sm" onClick={signOut}>Log out</Button>
+      </div>
+    </NavShell>
   );
 }

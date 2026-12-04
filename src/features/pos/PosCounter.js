@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Alert, Button, Modal, Pill } from '@/components/ui';
+import { Alert, Button, Modal, PageHeader, Pill } from '@/components/ui';
 import { useAuth } from '@/components/layout/AuthProvider';
 import { api } from '@/lib/api-client';
 import { calcOrder, fromMinor, toMinor } from '@/lib/money.mjs';
@@ -144,16 +144,16 @@ export default function PosCounter({ shopPaper = 80 }) {
 
 
   const cartPanel = (
-    <aside aria-label="Current order" style={{ '--cart-top': `${filterH + 16}px` }} className={`${sheet ? 'fixed inset-x-0 bottom-0 z-40 flex max-h-[90vh] rounded-t-[28px]' : 'hidden'} flex-col overflow-hidden bg-night text-blush shadow-2xl lg:sticky lg:top-[var(--cart-top)] lg:flex lg:max-h-[calc(100vh-var(--cart-top)-1rem)] lg:rounded-[28px]`}>
-      <div className="min-h-0 flex-1 overflow-y-auto p-5 pb-3">
+    <aside aria-label="Current order" style={{ '--cart-top': `${filterH + 16}px` }} className={`${sheet ? 'fixed inset-x-0 bottom-0 z-40 flex max-h-[90vh] rounded-t-[32px]' : 'hidden'} jamun flex-col overflow-hidden text-white shadow-lift lg:sticky lg:top-[var(--cart-top)] lg:flex lg:max-h-[calc(100vh-var(--cart-top)-1rem)] lg:rounded-[32px]`}>
+      <div className="slim-scroll min-h-0 flex-1 overflow-y-auto p-5 pb-3">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-white">Current order {itemCount > 0 && <span className="ml-1.5 rounded-full bg-rose px-2.5 py-0.5 align-middle text-sm font-bold text-night">{itemCount}</span>}</h2>
-        <button type="button" onClick={() => setSheet(false)} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-slate text-lg lg:hidden" aria-label="Close order">✕</button>
+        <h2 className="text-[22px] font-extrabold text-white">Current order {itemCount > 0 && <span className="ml-1.5 rounded-full bg-rose px-2.5 py-0.5 align-middle text-sm font-bold text-night">{itemCount}</span>}</h2>
+        <button type="button" onClick={() => setSheet(false)} className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/10 text-lg lg:hidden" aria-label="Close order">✕</button>
       </div>
 
       {cart.length === 0 ? (
-        <div className="grid justify-items-center gap-2 py-8 text-center">
-          <ProductArt name="Fresh juice" className="h-28 w-40 rounded-2xl" />
+        <div className="grid justify-items-center gap-2 rounded-3xl border border-dashed border-white/20 px-4 py-8 text-center">
+          <ProductArt name="Fresh juice" className="mb-1 h-28 w-28 rounded-full" />
           <p className="font-semibold text-white">Nothing here yet</p>
           <p className="text-sm text-sand/80">Tap any item on the menu to add it.</p>
         </div>
@@ -162,7 +162,7 @@ export default function PosCounter({ shopPaper = 80 }) {
           {cart.map((l) => {
             const p = thumbOf.get(l.productId);
             return (
-              <li key={l.productId} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-3 rounded-2xl bg-slate/70 p-2">
+              <li key={l.productId} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-3 rounded-[20px] bg-white/10 p-2">
                 <span className="block h-14 w-14 overflow-hidden rounded-xl">
                   <ProductThumb id={l.productId} name={l.name} version={p?.imageVersion} category={catName.get(p?.categoryId) ?? ''} className="h-full w-full" />
                 </span>
@@ -173,7 +173,7 @@ export default function PosCounter({ shopPaper = 80 }) {
                 </span>
                 <span className="grid justify-items-end gap-1">
                   <b className="text-white">{money(fromMinor(pricing.salePrice(l.priceMinor, l) * l.qty))}</b>
-                  <span className="flex items-center rounded-full bg-night">
+                  <span className="flex items-center rounded-full bg-night/70 p-0.5">
                     <button type="button" aria-label={l.qty === 1 ? `Remove ${l.name}` : `Decrease ${l.name}`} onClick={() => setQty(l.productId, l.qty - 1)} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-lg hover:bg-rose hover:text-night">{l.qty === 1 ? '🗑' : '−'}</button>
                     <span className="min-w-6 text-center font-bold text-white" aria-live="polite">{l.qty}</span>
                     <button type="button" aria-label={`Increase ${l.name}`} onClick={() => setQty(l.productId, l.qty + 1)} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-lg hover:bg-rose hover:text-night">+</button>
@@ -185,24 +185,24 @@ export default function PosCounter({ shopPaper = 80 }) {
         </ul>
       )}
 
-      <dl className="mt-4 grid gap-2 border-t border-slate pt-4">
+      <dl className="mt-4 grid gap-2 border-t border-white/10 pt-4">
         <Row label="Subtotal" value={money(fromMinor(totals.subtotalMinor))} />
         {totals.promoDiscountMinor > 0 && <Row label={`Discount (${totals.offerLabel})`} value={`− ${money(fromMinor(totals.promoDiscountMinor))}`} />}
         {totals.manualMinor > 0 && <Row label={`Special discount (${percentText(totals.manualPercentH)}%)`} value={`− ${money(fromMinor(totals.manualMinor))}`} />}
-        <div className="flex items-end justify-between gap-3 rounded-2xl bg-rose px-4 py-3 text-night">
-          <dt className="font-semibold">Order Total</dt>
-          <dd className="text-right">
+        <div className="ticket mt-1 flex items-end justify-between gap-3 rounded-2xl bg-rose px-6 py-4 text-night">
+          <dt className="font-display text-base font-bold">Order Total</dt>
+          <dd className="border-l-2 border-dashed border-night/25 pl-4 text-right">
             {totals.discountMinor > 0 && <span className="block text-sm font-bold leading-none">− {money(fromMinor(totals.discountMinor))}</span>}
-            <span className="text-3xl font-extrabold tracking-tight">{money(fromMinor(totals.totalMinor))}</span>
+            <span className="font-display text-[32px] font-extrabold leading-tight tracking-tight">{money(fromMinor(totals.totalMinor))}</span>
           </dd>
         </div>
       </dl>
 
       {cart.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-dashed border-sand/40 bg-slate/50 p-3.5">
+        <div className="mt-4 rounded-[20px] border border-dashed border-sand/40 bg-white/5 p-3.5">
           <label htmlFor="special-discount" className="flex items-center gap-2 text-sm font-semibold text-white"><span aria-hidden>🎁</span>Special discount <span className="font-normal text-sand/70">(regular customer)</span></label>
           <div className="mt-2 flex items-center gap-2">
-            <span className="rounded-xl bg-night px-3 py-2.5 text-sm font-bold text-sand">%</span>
+            <span className="rounded-xl bg-sand px-3 py-2.5 text-sm font-bold text-night">%</span>
             <input id="special-discount" type="text" inputMode="decimal" autoComplete="off" maxLength={6} placeholder="0" value={discountText}
               aria-invalid={Boolean(totals.discountError)} aria-describedby="special-discount-help"
               onChange={(e) => { const v = e.target.value; if (/^\d{0,3}(\.\d{0,2})?$/.test(v)) setDiscountText(v); }}
@@ -220,27 +220,21 @@ export default function PosCounter({ shopPaper = 80 }) {
 
       {error && <Alert className="mt-3">{error}</Alert>}
       </div>
-      <div className="grid gap-2 border-t border-slate bg-night px-5 pb-5 pt-3">
+      <div className="grid gap-2 border-t border-white/10 bg-night/60 px-5 pb-3 pt-3">
         <button type="button" disabled={busy || cart.length === 0 || Boolean(payRes.error) || Boolean(totals.discountError)} onClick={confirm}
-          className="cursor-pointer rounded-2xl bg-white px-4 py-4 text-lg font-extrabold text-night transition enabled:hover:bg-sand enabled:active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">
+          className="cursor-pointer rounded-full bg-sand px-4 py-3.5 font-display text-lg font-extrabold text-night transition enabled:hover:bg-white enabled:active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40">
           {busy ? 'Confirming…' : 'Confirm order'}
         </button>
-        {cart.length > 0 && !busy && <button type="button" onClick={() => { setCart([]); setPayForm(emptyPayForm()); setDiscountText(''); setError(''); }} className="cursor-pointer rounded-full py-1.5 text-sm text-sand/80 hover:text-white">Clear order</button>}
+        {cart.length > 0 && !busy && <button type="button" onClick={() => { setCart([]); setPayForm(emptyPayForm()); setDiscountText(''); setError(''); }} className="cursor-pointer rounded-full py-1 text-sm text-sand/80 hover:text-white">Clear order</button>}
       </div>
     </aside>
   );
 
   return (
     <>
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-extrabold leading-tight tracking-tight">Take Orders</h1>
-          <p className="text-graphite">Tap an item to add it. Enter the cash. Confirm.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {canPrint && <PrinterStatusButton shopPaper={shopPaper} />}
-        </div>
-      </header>
+      <PageHeader compact title="Take Orders" sub="Tap an item to add it. Enter the cash. Confirm.">
+        {canPrint && <PrinterStatusButton shopPaper={shopPaper} />}
+      </PageHeader>
       {canPrint && <PrintAttentionBanner />}
       {loadError && <Alert className="mb-4">{loadError}</Alert>}
       <PromoBanner promotion={pricing.promotion} upcoming={pricing.upcoming} className="mb-4" />
@@ -251,25 +245,25 @@ export default function PosCounter({ shopPaper = 80 }) {
         <div className="relative max-w-md">
           <span aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg">🔍</span>
           <input type="search" placeholder="Search the menu…" aria-label="Search items" value={search} onChange={(e) => setSearch(e.target.value)}
-            className="w-full rounded-full border-2 border-peach bg-white py-3 pl-12 pr-4 font-medium placeholder:text-graphite/60 focus:border-night focus:outline-none" />
+            className="w-full rounded-full border border-peach bg-white py-3 pl-12 pr-4 font-medium shadow-soft placeholder:text-graphite/60 focus:border-falsa focus:outline-none focus:ring-4 focus:ring-falsa/15" />
         </div>
         {searchingAll ? <p className="m-0 pb-2 text-sm text-graphite" role="status">Searching the whole menu. Clear the search to go back.</p> : (
         <div className="slim-scroll -mx-2 flex gap-2 overflow-x-auto px-2 pb-2 pt-1" role="group" aria-label="Categories">
           {[{ id: 'all', name: 'All' }, ...pills].map((c) => (
             <button type="button" key={c.id} aria-pressed={activeCategory === c.id} onClick={() => setCategory(c.id)}
-              className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-full px-4 py-2.5 font-semibold transition-colors ${activeCategory === c.id ? 'bg-night text-white' : 'bg-white text-night ring-2 ring-peach hover:ring-rose'}`}>
-              <span aria-hidden className="text-lg leading-none">{c.id === 'all' ? '✨' : categoryEmoji(c.name)}</span>{c.name}
+              className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-full py-1.5 pl-1.5 pr-4 font-semibold transition-colors ${activeCategory === c.id ? 'bg-night text-white' : 'bg-white text-night ring-1 ring-peach hover:bg-mint hover:ring-sand'}`}>
+              <span aria-hidden className={`grid size-8 place-items-center rounded-full text-lg leading-none ${activeCategory === c.id ? 'bg-sand' : 'bg-blush'}`}>{c.id === 'all' ? '✨' : categoryEmoji(c.name)}</span>{c.name}
             </button>
           ))}
         </div>
         )}
       </div>
 
-      <div className="grid items-start gap-6 pb-24 lg:grid-cols-[1fr_390px] lg:pb-0">
+      <div className="grid items-start gap-6 pb-24 lg:grid-cols-[minmax(0,1fr)_370px] lg:pb-0">
         <section aria-label="Menu">
           {!menu && !loadError && <p className="text-graphite">Loading menu…</p>}
           {menu && products.length === 0 && (
-            <div className="grid justify-items-center gap-2 rounded-3xl bg-white p-10 text-center">
+            <div className="grid justify-items-center gap-2 rounded-[28px] border border-peach bg-white p-10 text-center shadow-soft">
               <ProductArt name="Fresh juice" className="h-32 w-44 rounded-2xl" />
               <p className="font-semibold">{menu.products.length === 0 ? 'No active menu items yet' : emptySide ? `Nothing in ${emptySide} yet` : 'No items match'}</p>
               <p className="text-graphite">{menu.products.length === 0 ? 'Add items under Menu & Prices.' : emptySide ? 'Put categories under it in Menu Sections, then add items.' : 'Try another word or category.'}</p>
@@ -287,7 +281,7 @@ export default function PosCounter({ shopPaper = 80 }) {
 
       {/* Phones and small tablets: the order lives in a bar at the bottom, tap to open it. */}
       {itemCount > 0 && !sheet && (
-        <button type="button" onClick={() => setSheet(true)} className="fixed inset-x-4 bottom-4 z-20 flex cursor-pointer items-center justify-between rounded-full bg-night px-5 py-4 text-white shadow-2xl lg:hidden">
+        <button type="button" onClick={() => setSheet(true)} className="jamun fixed inset-x-4 bottom-4 z-20 flex cursor-pointer items-center justify-between rounded-full px-5 py-4 text-white shadow-lift lg:hidden">
           <span className="flex items-center gap-2.5 font-semibold"><span className="grid h-8 min-w-8 place-items-center rounded-full bg-rose px-2 text-night">{itemCount}</span>View order</span>
           <b className="text-lg">{money(fromMinor(totals.totalMinor))}</b>
         </button>
@@ -305,7 +299,7 @@ export default function PosCounter({ shopPaper = 80 }) {
           </dl>
           {canPrint && printerState.direct && printerState.status.message && <p role={printerState.status.state === 'error' ? 'alert' : 'status'} className="mt-4 text-[13.5px] font-medium">{printerState.status.message}</p>}
           <div className="mt-5 flex flex-wrap justify-end gap-2.5">
-            <Link href={`/orders/${done.order.id}`} className="inline-flex items-center rounded-[10px] border border-peach px-4 py-2 font-medium hover:bg-blush">View order</Link>
+            <Link href={`/orders/${done.order.id}`} className="inline-flex items-center rounded-full border border-peach px-5 py-2 font-semibold hover:bg-blush">View order</Link>
             {canPrint && <PrintReceiptButton orderId={done.order.id} autoprint label={printerState.direct ? 'Print again' : 'Print receipt'} />}
             <Button variant="accent" onClick={() => setDone(null)}>New order</Button>
           </div>

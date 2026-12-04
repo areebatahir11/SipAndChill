@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import NavIcon from './NavIcon';
 
 /** Sidebar link. `hint` is a small plain-words line under the label. `exact` (default) highlights only the exact path. */
 export default function NavLink({ href, children, hint, exact = true }) {
@@ -9,12 +10,18 @@ export default function NavLink({ href, children, hint, exact = true }) {
   return (
     <Link
       href={href}
-      className={`flex flex-col rounded-xl px-3.5 py-2 leading-tight transition-colors ${
-        active ? 'bg-sand font-semibold text-night' : 'text-sand hover:bg-slate'
+      aria-current={active ? 'page' : undefined}
+      className={`group flex shrink-0 items-center gap-3 rounded-2xl p-1 pr-3 leading-tight transition-colors ${
+        active ? 'bg-sand text-night' : 'text-white/90 hover:bg-white/10'
       }`}
     >
-      {children}
-      {hint && <small className={`font-normal ${active ? 'text-slate' : 'text-taupe'}`}>{hint}</small>}
+      <span className={`nav-icon grid size-9 flex-none place-items-center rounded-xl transition-colors ${active ? 'bg-night text-sand' : 'bg-white/8 text-taupe group-hover:text-rose'}`}>
+        <NavIcon href={href} />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className={active ? 'font-bold' : 'font-medium'}>{children}</span>
+        {hint && <small className={`nav-hint truncate text-[12px] font-normal ${active ? 'text-slate' : 'text-taupe'}`}>{hint}</small>}
+      </span>
     </Link>
   );
 }

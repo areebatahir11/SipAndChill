@@ -42,7 +42,7 @@ export default function CreateClientDialog({ onCreated, onClose }) {
       <Modal title="Client created" onClose={onCreated}>
         <div className="grid gap-4">
           <Alert tone="success">{created.name} is ready. Share these login details with the owner.</Alert>
-          <pre className="whitespace-pre-wrap break-all rounded-[10px] bg-blush p-3.5 text-sm">{details}</pre>
+          <pre className="whitespace-pre-wrap break-all rounded-2xl bg-blush p-3.5 text-sm">{details}</pre>
           <p className="text-[13px] text-graphite">The password is not shown again after you close this window. You can set a new one later from the client page.</p>
           <div className="flex justify-end gap-2.5">
             <Button variant="ghost" onClick={copy}>{copied ? 'Copied' : 'Copy details'}</Button>
