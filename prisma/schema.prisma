@@ -44,6 +44,7 @@ model Tenant {
   ingredients    Ingredient[]
   stockMovements StockMovement[]
   categories     Category[]
+  categoryDiscounts CategoryDiscount[]
   mainCategories MainCategory[]
   products       Product[]
   orders         Order[]
@@ -347,8 +348,10 @@ model MainCategory {
 
   tenant     Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   categories Category[]
+  discounts  CategoryDiscount[]
 
   @@unique([tenantId, name])
+  @@unique([id, tenantId]) // same reason as Category: a discount on a whole main category is tied to (id, tenantId)
 }
 
 model Category {
@@ -364,8 +367,38 @@ model Category {
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   mainCategory MainCategory? @relation(fields: [mainCategoryId], references: [id], onDelete: SetNull)
   products     Product[]
+  discounts    CategoryDiscount[]
 
   @@unique([tenantId, name])
+  @@unique([id, tenantId]) // lets CategoryDiscount point at (category, tenant) together: the database itself refuses a discount on another business's category
+  @@index([mainCategoryId])
+}
+
+// A percentage taken off a menu category, a whole main category (Cafe, Fast Food...), or the whole menu of ONE business, between two business-day dates (Pakistan time,
+// both days inclusive). Created by PearlSolutions on the client's page in /platform; the POS and the order service read it,
+// so a new offer never needs a code change. percentH is in hundredths of a percent (10% = 1000, 12.5% = 1250).
+// Tenant isolation: every query filters by tenantId, and the (categoryId, tenantId) foreign key makes it impossible for a
+// row to link a category of business A to business B.
+model CategoryDiscount {
+  id          String   @id @default(cuid())
+  tenantId    String
+  categoryId  String? // target: one category ...
+  mainCategoryId String? // ... or a whole main category ... (both null = the whole menu; never both set, checked by the database)
+  percentH    Int // 1..9000 (0.01% to 90%), checked by the database
+  startDate   DateTime @db.Date // first day, inclusive
+  endDate     DateTime @db.Date // last day, inclusive (checked: not before startDate)
+  isActive    Boolean  @default(true) // false = paused by PearlSolutions, never applies
+  note        String? // internal label, e.g. "Eid offer"
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId, tenantId], references: [id, tenantId], onDelete: Cascade)
+  mainCategory MainCategory? @relation(fields: [mainCategoryId, tenantId], references: [id, tenantId], onDelete: Cascade)
+
+  @@index([tenantId, isActive, startDate, endDate])
+  @@index([categoryId])
   @@index([mainCategoryId])
 }
 

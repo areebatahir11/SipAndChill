@@ -3,6 +3,7 @@ import ProductThumb from '@/features/products/ProductThumb';
 import { money } from '@/lib/format';
 import { fromMinor, toMinor } from '@/lib/money.mjs';
 import { dealContents, isDeal } from '@/lib/menu/deals.mjs';
+import { salePriceMinorH } from '@/lib/promotions/category-discounts.mjs';
 
 /**
  * Columns are sized by the room the grid actually has (not by the browser width), and never narrower than 8.5rem (9.25rem from tablet size up; two tiles per row on a phone):
@@ -14,11 +15,12 @@ export const MENU_GRID = 'grid gap-3 sm:gap-4 grid-cols-[repeat(auto-fill,minmax
  * One tappable menu item: a big picture (the shop's photo, or a drawn illustration), the name, the price, and a count badge
  * that shows how many are already in the order, so the cashier never has to look away from the menu.
  */
-export default function MenuTile({ p, category, promo, qty, onAdd }) {
+export default function MenuTile({ p, category, rate, qty, onAdd }) {
+  // rate = the discount running on this item's category right now ({ percentH, short }) or null. Display only; the server decides the real price.
   const soldOut = p.maxServings === 0;
   const low = !soldOut && p.maxServings !== null && p.maxServings <= 5;
   const contents = isDeal(p.name, category) ? dealContents(p.description) : []; // what is inside a deal, always visible
-  const price = promo.percent ? money(fromMinor(promo.salePrice(toMinor(p.price)))) : money(p.price);
+  const price = rate ? money(fromMinor(salePriceMinorH(toMinor(p.price), rate.percentH))) : money(p.price);
   return (
     <button type="button" disabled={soldOut} onClick={() => onAdd(p)}
       aria-label={`Add ${p.name}, ${price}${contents.length ? `, includes ${contents.join(', ')}` : ''}${qty ? `, ${qty} in order` : ''}`}
@@ -26,7 +28,7 @@ export default function MenuTile({ p, category, promo, qty, onAdd }) {
       <span className="relative block overflow-hidden">
         <ProductThumb id={p.id} name={p.name} version={p.imageVersion} category={category}
           className={`${contents.length ? 'aspect-[16/9]' : 'aspect-[16/11]'} w-full transition-transform duration-300 group-hover:scale-105 ${soldOut ? 'grayscale' : ''}`} />
-        {promo.percent > 0 && !soldOut && <span className="absolute left-2 top-2 rounded-full bg-night px-2 py-0.5 text-[11px] font-bold text-sand">{promo.promotion?.short ?? 'Offer'}</span>}
+        {rate && !soldOut && <span className="absolute left-2 top-2 rounded-full bg-night px-2 py-0.5 text-[11px] font-bold text-sand">{rate.short}</span>}
         {low && <span className="absolute bottom-2 left-2 rounded-full bg-white/95 px-2 py-0.5 text-[11px] font-semibold text-night">Only {p.maxServings} left</span>}
         {soldOut && <span className="absolute inset-0 grid place-items-center bg-night/55 text-base font-bold text-white">Out of stock</span>}
         {qty > 0 && <span key={qty} className="pop absolute right-2 top-2 grid h-7 min-w-7 place-items-center rounded-full bg-night px-1.5 text-xs font-bold text-white shadow-lg" aria-hidden>{qty}</span>}
@@ -41,7 +43,7 @@ export default function MenuTile({ p, category, promo, qty, onAdd }) {
         <span className="mt-auto flex min-w-0 items-center justify-between gap-1.5">
           <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
             <span className="whitespace-nowrap text-[15px] font-extrabold tracking-tight">{price}</span>
-            {promo.percent > 0 && <s className="whitespace-nowrap text-[12px] text-graphite/70" aria-label="regular price">{money(p.price)}</s>}
+            {rate && <s className="whitespace-nowrap text-[12px] text-graphite/70" aria-label="regular price">{money(p.price)}</s>}
           </span>
           {!soldOut && <span aria-hidden className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-night text-xl font-light leading-none text-white transition-colors group-hover:bg-rose group-hover:text-night">+</span>}
         </span>
