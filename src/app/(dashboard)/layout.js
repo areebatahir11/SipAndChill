@@ -8,6 +8,7 @@ import { canSeeBillingNotice, hasPermission, PERMISSIONS } from '@/lib/permissio
 import { plain } from '@/lib/plain';
 import { getPlan } from '@/modules/billing/service';
 import PlanBanner from '@/features/billing/PlanBanner';
+import { hasKitchen } from '@/modules/kitchen/routing';
 
 /**
  * Every page in this route group requires a signed-in user. Individual pages add their own permission check.
@@ -21,8 +22,9 @@ export default async function DashboardLayout({ children }) {
   const step = requiredStep({ mustChangePassword, termsRequired }); // same order the API enforces
   const isOwner = hasPermission(permissions, PERMISSIONS.SETTINGS_MANAGE); // owner: full plan, sidebar chip, billing page
   const plan = step === null && canSeeBillingNotice(permissions) ? await getPlan(tenant.id) : null; // owner + manager: reminder banner
+  const kitchen = step === null && hasPermission(permissions, PERMISSIONS.KITCHEN_VIEW) ? await hasKitchen(tenant.id) : false; // does this shop use a kitchen screen?
   return (
-    <AuthProvider value={{ user, tenant, role, permissions, plan: isOwner && plan ? plain(plan) : null }}>
+    <AuthProvider value={{ user, tenant, role, permissions, kitchen, plan: isOwner && plan ? plain(plan) : null }}>
       {step === 'password' ? (
         <main className="mx-auto w-full max-w-[520px] p-6 pt-16"><ChangePasswordForm forced /></main>
       ) : step === 'terms' ? (

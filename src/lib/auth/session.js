@@ -24,6 +24,20 @@ export async function createSession({ userId, membershipId, ipAddress, userAgent
   });
 }
 
+/**
+ * Sliding expiry for an always-on screen (the kitchen tablet): while it is in use, a session close to expiring is renewed,
+ * so nobody is signed out in the middle of a rush. Call only from a route handler (it writes the cookie).
+ */
+export async function keepSessionAlive(sessionId) {
+  const store = await cookies();
+  const token = store.get(SESSION_COOKIE)?.value;
+  if (!token) return;
+  const expiresAt = new Date(Date.now() + SESSION_DAYS * 864e5);
+  const soon = new Date(Date.now() + (SESSION_DAYS - 1) * 864e5); // renew at most about once a day
+  const done = await prisma.session.updateMany({ where: { id: sessionId, expiresAt: { lt: soon, gt: new Date() } }, data: { expiresAt } });
+  if (done.count) store.set(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', expires: expiresAt });
+}
+
 export async function destroyCurrentSession() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;

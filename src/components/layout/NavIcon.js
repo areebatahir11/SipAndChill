@@ -3,6 +3,7 @@ const PATHS = {
   '/': 'M4 20V11M10 20V4M16 20v-6M22 20H2',
   '/pos': 'M6 8h12l-1.2 11.2a2 2 0 0 1-2 1.8H9.200a2 2 0 0 1-2-1.800zM5 8h14M12 8l2-5h3',
   '/orders': 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  '/kitchen': 'M6 14a4 4 0 0 1-1-7.9A4 4 0 0 1 12 4a4 4 0 0 1 7 2.1A4 4 0 0 1 18 14v6H6zM6 17h12',
   '/products': 'M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2zM4 18a2 2 0 0 1 2-2h13M9 8h6',
   '/categories': 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   '/discounts': 'M3 12V4h8l10 10-8 8zM7.500 8.500h.01',

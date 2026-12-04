@@ -29,6 +29,10 @@ export const PERMISSIONS = Object.freeze({
   USERS_MANAGE: 'users.manage',
   AUDIT_VIEW: 'audit.view',
   SETTINGS_MANAGE: 'settings.manage',
+  KITCHEN_VIEW: 'kitchen.view',
+  KITCHEN_PREPARE: 'kitchen.prepare',
+  KITCHEN_SERVE: 'kitchen.serve',
+  KITCHEN_MANAGE: 'kitchen.manage',
 });
 
 const P = PERMISSIONS;
@@ -60,6 +64,10 @@ export const PERMISSION_CATALOG = [
   [P.USERS_MANAGE, 'Staff', 'Create staff, assign roles, reset passwords, deactivate accounts'],
   [P.AUDIT_VIEW, 'Security', 'View the audit log'],
   [P.SETTINGS_MANAGE, 'Settings', 'Change business settings'],
+  [P.KITCHEN_VIEW, 'Kitchen', 'See live kitchen order status'],
+  [P.KITCHEN_PREPARE, 'Kitchen', 'Acknowledge kitchen orders and mark them ready or served (Kitchen Staff)'],
+  [P.KITCHEN_SERVE, 'Kitchen', 'Mark kitchen orders as served from the counter (Cashier)'],
+  [P.KITCHEN_MANAGE, 'Kitchen', 'Set up kitchen stations and choose who works at them'],
 ].map(([code, module, description]) => ({ code, module, description }));
 
 export const ROLE_CODES = Object.freeze({
@@ -67,7 +75,11 @@ export const ROLE_CODES = Object.freeze({
   MANAGER: 'MANAGER',
   CASHIER: 'CASHIER',
   INVENTORY_STAFF: 'INVENTORY_STAFF',
+  KITCHEN_STAFF: 'KITCHEN_STAFF',
 });
+
+// Working the kitchen queue belongs to the people doing the work. The owner and managers watch it and set it up.
+const FLOOR_ONLY = [P.KITCHEN_PREPARE, P.KITCHEN_SERVE];
 
 export const OWNER_RANK = 100;
 
@@ -77,19 +89,19 @@ export const ROLE_DEFAULTS = {
     name: 'Business Owner',
     rank: OWNER_RANK,
     description: 'Full control of the business: settings, managers and all staff. There is only one owner per business.',
-    permissions: Object.values(P),
+    permissions: Object.values(P).filter((c) => !FLOOR_ONLY.includes(c)),
   },
   [ROLE_CODES.MANAGER]: {
     name: 'Manager',
     rank: 70,
     description: 'Runs daily operations: menu, stock, orders, reports, cashiers and inventory staff.',
-    permissions: Object.values(P).filter((c) => ![P.SETTINGS_MANAGE, P.AUDIT_VIEW, P.EXPENSES_PURGE].includes(c)),
+    permissions: Object.values(P).filter((c) => ![P.SETTINGS_MANAGE, P.AUDIT_VIEW, P.EXPENSES_PURGE, ...FLOOR_ONLY].includes(c)),
   },
   [ROLE_CODES.CASHIER]: {
     name: 'Cashier',
     rank: 30,
     description: 'Takes orders at the counter, records payments and prints receipts.',
-    permissions: [P.ORDERS_CREATE, P.ORDERS_VIEW, P.PAYMENTS_RECORD, P.RECEIPTS_PRINT, P.PRODUCTS_VIEW, P.CATEGORIES_VIEW],
+    permissions: [P.ORDERS_CREATE, P.ORDERS_VIEW, P.PAYMENTS_RECORD, P.RECEIPTS_PRINT, P.PRODUCTS_VIEW, P.CATEGORIES_VIEW, P.KITCHEN_VIEW, P.KITCHEN_SERVE],
   },
   [ROLE_CODES.INVENTORY_STAFF]: {
     name: 'Inventory Staff',
@@ -99,6 +111,12 @@ export const ROLE_DEFAULTS = {
       P.INGREDIENTS_VIEW, P.INGREDIENTS_MANAGE, P.RECIPES_VIEW, P.INVENTORY_VIEW, P.INVENTORY_ADJUST,
       P.SUPPLIERS_VIEW, P.SUPPLIERS_MANAGE, P.PRODUCTS_VIEW, P.CATEGORIES_VIEW,
     ],
+  },
+  [ROLE_CODES.KITCHEN_STAFF]: {
+    name: 'Kitchen Staff',
+    rank: 30,
+    description: 'Works the kitchen screen: sees new orders for their station, acknowledges them and marks them ready or served. No prices, sales or stock.',
+    permissions: [P.KITCHEN_VIEW, P.KITCHEN_PREPARE],
   },
 };
 
@@ -136,6 +154,7 @@ export const ROUTE_ACCESS = [
   // Printer setup lives inside Take Orders / Orders & Receipts (a "Printer" button), so it is not a sidebar heading.
   // The page itself still exists for old links and the "Connect one" link on the receipt page.
   { href: '/printer', label: 'Receipt Printer', hint: 'Connect your thermal printer', any: [P.RECEIPTS_PRINT], menu: false },
+  { href: '/kitchen', label: 'Kitchen Screen', hint: 'Live order status', any: [P.KITCHEN_VIEW] },
   { href: '/products', label: 'Menu & Prices', hint: 'What you sell', any: [P.PRODUCTS_VIEW] },
   { href: '/categories', label: 'Menu Sections', hint: 'Your menu groups', any: [P.CATEGORIES_VIEW] },
   // Same permission as changing menu prices (Business Owner and Managers): a discount is a price decision, so no new permission or database change is needed.
@@ -150,7 +169,7 @@ export const ROUTE_ACCESS = [
 ];
 
 /** First finished page this user may open: used after login and when access is denied. */
-const LANDING_PRIORITY = ['/', '/pos', '/orders', '/ingredients', '/products', '/categories', '/suppliers', '/staff', '/settings'];
+const LANDING_PRIORITY = ['/', '/pos', '/orders', '/kitchen', '/ingredients', '/products', '/categories', '/suppliers', '/staff', '/settings'];
 export function homeFor(held) {
   for (const href of LANDING_PRIORITY) {
     const route = ROUTE_ACCESS.find((r) => r.href === href);
