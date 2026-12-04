@@ -21,8 +21,8 @@ import PaymentPicker from './PaymentPicker';
 import ProductArt, { categoryEmoji } from './ProductArt';
 import ProductThumb from '@/features/products/ProductThumb';
 import PromoBanner from '@/features/promotions/PromoBanner';
-import usePromotion from '@/features/promotions/usePromotion';
-import { orderDiscountMinor } from '@/lib/promotions/promotions.mjs';
+import CategoryOfferBanner from '@/features/promotions/CategoryOfferBanner';
+import usePricing from '@/features/promotions/usePricing';
 import { inTab, menuTabs, resolveTab, visibleProducts } from '@/lib/menu/main-categories.mjs';
 import { MAX_MANUAL_DISCOUNT_PERCENT, parseManualDiscountPercent, percentText } from '@/lib/promotions/manual-discount.mjs';
 
@@ -53,7 +53,7 @@ export default function PosCounter({ shopPaper = 80 }) {
   const [done, setDone] = useState(null); // confirmed order, shown in the success dialog
   const [discountText, setDiscountText] = useState(''); // special discount in PERCENT typed by the cashier (blank = none)
   const [sheet, setSheet] = useState(false); // phones/tablets: the order slides up from the bottom bar
-  const promo = usePromotion(menu?.promotion ?? null);
+  const pricing = usePricing(menu?.promotion ?? null, menu?.categoryDiscounts); // menu-wide promotion + this shop's category discounts
   const printerState = usePrinter();
   const requestId = useRef(newRequestId());
   // The order panel (desktop) starts level with the first menu row, i.e. just under the search + category bar.
@@ -85,7 +85,7 @@ export default function PosCounter({ shopPaper = 80 }) {
         if (p.maxServings !== null && line.qty >= p.maxServings) { setError(`Only ${p.maxServings} ${p.name} can be made with current stock.`); return c; }
         return c.map((l) => (l.productId === p.id ? { ...l, qty: l.qty + 1 } : l));
       }
-      return [...c, { productId: p.id, name: p.name, priceMinor: toMinor(p.price), qty: 1, max: p.maxServings }];
+      return [...c, { productId: p.id, name: p.name, priceMinor: toMinor(p.price), categoryId: p.categoryId, mainCategoryId: p.mainCategoryId ?? null, qty: 1, max: p.maxServings }];
     });
   };
   const setQty = (id, qty) => setCart((c) => c.flatMap((l) => {
@@ -97,12 +97,12 @@ export default function PosCounter({ shopPaper = 80 }) {
 
   // Preview only: the server recalculates the discount from its own clock when the order is saved.
   const totals = useMemo(() => {
-    const lines = cart.map((l) => ({ unitPriceMinor: l.priceMinor, quantity: l.qty }));
-    const promoDiscountMinor = orderDiscountMinor(lines, promo.percent);
+    const lines = cart.map((l) => ({ unitPriceMinor: l.priceMinor, quantity: l.qty, categoryId: l.categoryId, mainCategoryId: l.mainCategoryId }));
+    const { discountMinor: promoDiscountMinor, label: offerLabel } = pricing.price(lines);
     const subtotalMinor = lines.reduce((s, l) => s + l.unitPriceMinor * l.quantity, 0);
     const manual = parseManualDiscountPercent(discountText, subtotalMinor - promoDiscountMinor); // an invalid percentage counts as 0 and blocks Confirm
-    return { ...calcOrder(lines, promoDiscountMinor + manual.minor), promoDiscountMinor, manualMinor: manual.minor, manualPercentH: manual.percentH, discountError: manual.error };
-  }, [cart, promo.percent, discountText]);
+    return { ...calcOrder(lines, promoDiscountMinor + manual.minor), promoDiscountMinor, offerLabel, manualMinor: manual.minor, manualPercentH: manual.percentH, discountError: manual.error };
+  }, [cart, pricing, discountText]);
   // Preview of the payment (change, outstanding, status) and the rows to send. The server re-checks every rule when the order is saved.
   const payRes = useMemo(() => (canPay ? readPayForm(payForm, totals.totalMinor) : { payments: [], pay: null, error: '' }), [canPay, payForm, totals.totalMinor]);
 
@@ -169,10 +169,10 @@ export default function PosCounter({ shopPaper = 80 }) {
                 <span className="min-w-0">
                   <span className="block truncate font-semibold text-white">{l.name}</span>
                   {isDeal(l.name, catName.get(p?.categoryId) ?? '') && dealContents(p?.description).length > 0 && <span className="block break-words text-[12px] leading-snug text-sand/70">{dealContents(p.description).join(' · ')}</span>}
-                  <span className="text-[13px] text-sand/80">{promo.percent ? <><s>{money(fromMinor(l.priceMinor))}</s> {money(fromMinor(promo.salePrice(l.priceMinor)))}</> : money(fromMinor(l.priceMinor))} each</span>
+                  <span className="text-[13px] text-sand/80">{pricing.rateFor(l) ? <><s>{money(fromMinor(l.priceMinor))}</s> {money(fromMinor(pricing.salePrice(l.priceMinor, l)))}</> : money(fromMinor(l.priceMinor))} each</span>
                 </span>
                 <span className="grid justify-items-end gap-1">
-                  <b className="text-white">{money(fromMinor(promo.salePrice(l.priceMinor) * l.qty))}</b>
+                  <b className="text-white">{money(fromMinor(pricing.salePrice(l.priceMinor, l) * l.qty))}</b>
                   <span className="flex items-center rounded-full bg-night">
                     <button type="button" aria-label={l.qty === 1 ? `Remove ${l.name}` : `Decrease ${l.name}`} onClick={() => setQty(l.productId, l.qty - 1)} className="grid h-8 w-8 cursor-pointer place-items-center rounded-full text-lg hover:bg-rose hover:text-night">{l.qty === 1 ? '🗑' : '−'}</button>
                     <span className="min-w-6 text-center font-bold text-white" aria-live="polite">{l.qty}</span>
@@ -187,7 +187,7 @@ export default function PosCounter({ shopPaper = 80 }) {
 
       <dl className="mt-4 grid gap-2 border-t border-slate pt-4">
         <Row label="Subtotal" value={money(fromMinor(totals.subtotalMinor))} />
-        {totals.promoDiscountMinor > 0 && <Row label={`Discount (${promo.promotion.short})`} value={`− ${money(fromMinor(totals.promoDiscountMinor))}`} />}
+        {totals.promoDiscountMinor > 0 && <Row label={`Discount (${totals.offerLabel})`} value={`− ${money(fromMinor(totals.promoDiscountMinor))}`} />}
         {totals.manualMinor > 0 && <Row label={`Special discount (${percentText(totals.manualPercentH)}%)`} value={`− ${money(fromMinor(totals.manualMinor))}`} />}
         <div className="flex items-end justify-between gap-3 rounded-2xl bg-rose px-4 py-3 text-night">
           <dt className="font-semibold">Order Total</dt>
@@ -243,7 +243,8 @@ export default function PosCounter({ shopPaper = 80 }) {
       </header>
       {canPrint && <PrintAttentionBanner />}
       {loadError && <Alert className="mb-4">{loadError}</Alert>}
-      <PromoBanner promotion={promo.promotion} upcoming={promo.upcoming} className="mb-4" />
+      <PromoBanner promotion={pricing.promotion} upcoming={pricing.upcoming} className="mb-4" />
+      <CategoryOfferBanner running={pricing.running} upcoming={pricing.upcomingDiscounts} className="mb-4" />
 
       <div ref={filterRef} className="sticky top-0 z-10 -mx-1 mb-4 grid grid-cols-[minmax(0,1fr)] gap-3 bg-blush px-1 pb-2 pt-1">
         {tabs.length > 0 && <MainTabs tabs={tabs} active={searchingAll ? null : tab} onChoose={chooseTab} inCart={tabInCart} />}
@@ -276,7 +277,7 @@ export default function PosCounter({ shopPaper = 80 }) {
           )}
 
           <div className={MENU_GRID}>
-            {products.map((p) => <MenuTile key={p.id} p={p} category={catName.get(p.categoryId) ?? ''} promo={promo} qty={inCart.get(p.id) ?? 0} onAdd={add} />)}
+            {products.map((p) => <MenuTile key={p.id} p={p} category={catName.get(p.categoryId) ?? ''} rate={pricing.rateFor(p)} qty={inCart.get(p.id) ?? 0} onAdd={add} />)}
           </div>
         </section>
 

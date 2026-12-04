@@ -5,7 +5,9 @@ import { audit } from '@/modules/auth/audit';
 import { hasPermission, PERMISSIONS as P } from '@/lib/permissions/codes.mjs';
 import { calcOrder, fromMinor, toMinor, MAX_MINOR } from '@/lib/money.mjs';
 import { methodLabel, settlePayments } from '@/lib/payments.mjs';
-import { activePromotion, currentOrUpcoming, discountLabel, orderDiscountMinor } from '@/lib/promotions/promotions.mjs';
+import { activePromotion, currentOrUpcoming } from '@/lib/promotions/promotions.mjs';
+import { priceLines } from '@/lib/promotions/category-discounts.mjs';
+import { loadCategoryDiscounts } from '@/modules/menu/category-discounts';
 import { combinedDiscountLabel, hasSpecialDiscount, manualDiscountProblem, percentDiscountLabel, percentDiscountMinor, percentDiscountProblem } from '@/lib/promotions/manual-discount.mjs';
 import { consumption, fromMilli, maxServings, mergeLines, toMilli } from '@/lib/orders/recipe.mjs';
 import { businessDay, parseBusinessDay } from '@/lib/orders/dates.mjs';
@@ -88,7 +90,7 @@ async function findOrder(auth, id, db = prisma) {
 // ---------------------------------------------------------------------------
 /** Active menu for the counter, with how many units current stock allows (no ingredient detail leaked). */
 export async function listPosProducts(tenantId) {
-  const [allProducts, categories, mainCategories] = await Promise.all([
+  const [allProducts, categories, mainCategories, categoryDiscounts] = await Promise.all([
     prisma.product.findMany({
       where: { tenantId, isActive: true },
       include: { category: { select: { mainCategoryId: true, mainCategory: { select: { isActive: true } } } }, image: { select: { updatedAt: true } }, recipeItems: { include: { ingredient: { select: { stock: true } } } } },
@@ -96,6 +98,7 @@ export async function listPosProducts(tenantId) {
     }),
     prisma.category.findMany({ where: { tenantId, isActive: true }, orderBy: { name: 'asc' }, select: { id: true, name: true, mainCategoryId: true } }),
     prisma.mainCategory.findMany({ where: { tenantId, isActive: true }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }], select: { id: true, name: true, icon: true } }),
+    loadCategoryDiscounts(prisma, tenantId, { includeUpcoming: true }),
   ]);
   // A hidden main category takes its whole side of the menu off the counter.
   const products = allProducts.filter((p) => p.category?.mainCategory?.isActive !== false);
@@ -104,6 +107,8 @@ export async function listPosProducts(tenantId) {
     categories,
     // Announced promotion (running, or starting later). The browser re-checks the dates every minute; the server re-checks when the order is saved.
     promotion: currentOrUpcoming(),
+    // This business's category discounts that are running or start later (never another business's). Same display-only rule: the server re-checks when the order is saved.
+    categoryDiscounts,
     products: products.map((p) => {
       const recipe = p.recipeItems.map((r) => ({ ingredientId: r.ingredientId, quantityMilli: toMilli(r.quantity) }));
       const stock = new Map(p.recipeItems.map((r) => [r.ingredientId, toMilli(r.ingredient.stock)]));
@@ -131,7 +136,13 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
   if (payments.length > 0 && !hasPermission(auth.permissions, P.PAYMENTS_RECORD)) {
     throw new HttpError(403, 'You are not allowed to record payments.', 'FORBIDDEN');
   }
-  const existing = await prisma.order.findUnique({ where: { tenantId_clientRequestId: { tenantId: auth.tenantId, clientRequestId } }, include: orderInclude });
+  // Both reads are independent, so they go out together: the offers cost no extra waiting. (Inside the transaction below
+  // every query would run one after another on a single connection, which is why they are loaded here.)
+  const priceNow = new Date();
+  const [existing, categoryDiscounts] = await Promise.all([
+    prisma.order.findUnique({ where: { tenantId_clientRequestId: { tenantId: auth.tenantId, clientRequestId } }, include: orderInclude }),
+    loadCategoryDiscounts(prisma, auth.tenantId, { now: priceNow }),
+  ]);
   if (existing) return { order: toOrder(existing), duplicate: true };
 
   const lines = mergeLines(items);
@@ -141,7 +152,7 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
       // 1. Menu: every product must be this tenant's, and active.
       const products = await tx.product.findMany({
         where: { tenantId: auth.tenantId, id: { in: lines.map((l) => l.productId) } },
-        include: { recipeItems: true, category: { select: { mainCategory: { select: { isActive: true } } } } },
+        include: { recipeItems: true, category: { select: { mainCategoryId: true, mainCategory: { select: { isActive: true } } } } },
       });
       const byId = new Map(products.map((p) => [p.id, p]));
       for (const l of lines) {
@@ -151,10 +162,12 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
       }
 
       // 2. Totals from DATABASE prices, in integer paisa.
-      const priced = lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: toMinor(dec(byId.get(l.productId).price)) }));
-      // Promotion: decided HERE from the server clock and the dates in lib/promotions (the browser's idea of the discount is never trusted).
-      const promo = activePromotion(new Date());
-      const promoDiscountMinor = promo ? orderDiscountMinor(priced, promo.percent) : 0;
+      const priced = lines.map((l) => ({ productId: l.productId, quantity: l.quantity, unitPriceMinor: toMinor(dec(byId.get(l.productId).price)), categoryId: byId.get(l.productId).categoryId, mainCategoryId: byId.get(l.productId).category?.mainCategoryId ?? null }));
+      // Offers: decided HERE from the server clock (the browser's idea of the discount is never trusted). Two kinds, never stacked, the best one wins per item:
+      // the menu-wide promotion (lib/promotions) and this business's own discounts (set by the business owner, loaded above for THIS tenant only).
+      const promo = activePromotion(priceNow);
+      const offers = priceLines(priced, { promo, discounts: categoryDiscounts, now: priceNow });
+      const promoDiscountMinor = offers.discountMinor;
       // Special discount typed by the cashier: checked HERE against the real bill (never negative, within the limit, customer still pays something).
       const subtotalMinor = priced.reduce((s, l) => s + l.unitPriceMinor * l.quantity, 0);
       // A percentage (discountPercent) takes the place of a rupee amount: the amount is worked out HERE from the real bill after any promotion.
@@ -184,7 +197,7 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
         data: {
           tenantId: auth.tenantId, orderNo, businessDate, dailyNo, createdAt: now, clientRequestId,
           status: 'COMPLETED', paymentStatus: pay.status,
-          subtotal: fromMinor(calc.subtotalMinor), discount: fromMinor(calc.discountMinor), discountLabel: calc.discountMinor > 0 ? combinedDiscountLabel(discountLabel(promo), appliedManualMinor > 0, manualDiscountPercentH > 0 ? percentDiscountLabel(manualDiscountPercentH) : undefined) : null, total: fromMinor(calc.totalMinor),
+          subtotal: fromMinor(calc.subtotalMinor), discount: fromMinor(calc.discountMinor), discountLabel: calc.discountMinor > 0 ? combinedDiscountLabel(offers.label, appliedManualMinor > 0, manualDiscountPercentH > 0 ? percentDiscountLabel(manualDiscountPercentH) : undefined) : null, total: fromMinor(calc.totalMinor),
           amountPaid: fromMinor(pay.paidMinor),
           cashierId: auth.user.id, cashierName: auth.user.name,
           items: { create: calc.items.map((i) => ({ tenantId: auth.tenantId, productId: i.productId, name: byId.get(i.productId).name, unitPrice: fromMinor(i.unitPriceMinor), quantity: i.quantity, lineTotal: fromMinor(i.lineTotalMinor) })) },

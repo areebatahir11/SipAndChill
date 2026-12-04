@@ -111,6 +111,7 @@ export default function ClientDetail({ id }) {
 
       {client.status === 'ACTIVE' && <ClientUsageCard clientId={id} />}
 
+
       <h2 className="mb-3.5 mt-9 text-xl font-semibold">Owner login</h2>
       <DataTable head={['Name', 'Email', 'Status', 'Last sign-in', '']} emptyText={client.owners.length === 0 ? 'This client has no owner account.' : null}>
         {client.owners.map((o) => (
