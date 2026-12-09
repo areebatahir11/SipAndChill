@@ -10,11 +10,17 @@ export default function TicketCard({ ticket: t, now, actions, busy, onAct, showS
   const cancelled = t.status === STATUS.CANCELLED;
   const level = ageLevel(t.createdAt, now, t);
   const ringing = actions.length > 0 && (t.status === STATUS.NEW || (cancelled && !t.cancelSeenAt));
+  // Big number = this station's own count for the day. "Order #7" = the customer's receipt number across the whole shop.
+  const local = t.stationNo ?? t.orderNo;
+  const showOrderNo = t.stationNo != null && (showStation || t.stationNo !== t.orderNo);
   return (
-    <article aria-label={`Order ${t.orderNo}, ${STATUS_LABEL[t.status]}`} className={`grid gap-3 rounded-3xl border-[3px] p-4 ${EDGE[t.status]} ${cancelled ? 'bg-petal' : 'bg-white'} ${ringing ? 'kds-ring' : ''}`}>
+    <article aria-label={`${showOrderNo ? `${t.stationName} number ${local}, order ${t.orderNo}` : `Order ${t.orderNo}`}, ${STATUS_LABEL[t.status]}`} className={`grid gap-3 rounded-3xl border-[3px] p-4 ${EDGE[t.status]} ${cancelled ? 'bg-petal' : 'bg-white'} ${ringing ? 'kds-ring' : ''}`}>
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="m-0 font-display text-[40px] font-extrabold leading-none tracking-tight">#{t.orderNo}</p>
+          <p className="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+            <span className="font-display text-[40px] font-extrabold leading-none tracking-tight">#{local}</span>
+            {showOrderNo && <span className="rounded-full bg-night px-2.5 py-0.5 text-[14px] font-extrabold text-white">Order #{t.orderNo}</span>}
+          </p>
           <p className="m-0 mt-1 truncate text-[13px] text-graphite">{showStation ? `${t.stationName} · ` : ''}{t.takenBy}</p>
         </div>
         {cancelled

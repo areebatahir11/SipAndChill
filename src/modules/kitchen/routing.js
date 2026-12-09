@@ -42,7 +42,11 @@ export async function createKitchenTickets(tx, auth, order, lines, products, rou
     return { name: p.name, details: deal ? dealContents(p.description).join(', ') : null, quantity: l.quantity, categoryId: p.categoryId, mainCategoryId: p.category?.mainCategoryId ?? null };
   }), routes);
   for (const { items, ...ticket } of tickets) {
-    await tx.kitchenTicket.create({ data: { ...ticket, tenantId: auth.tenantId, orderId: order.id, createdAt: order.createdAt, items: { create: items } } });
+    // Each station counts its own tickets per business day (#1, #2...). Safe without extra locking: createOrder already holds
+    // this tenant's settings row lock, so two orders never get here at the same time; the unique index is the backstop.
+    const last = await tx.kitchenTicket.aggregate({ where: { tenantId: auth.tenantId, stationId: ticket.stationId, businessDate: order.businessDate }, _max: { stationNo: true } });
+    const stationNo = (last._max.stationNo ?? 0) + 1;
+    await tx.kitchenTicket.create({ data: { ...ticket, stationNo, businessDate: order.businessDate, tenantId: auth.tenantId, orderId: order.id, createdAt: order.createdAt, items: { create: items } } });
   }
 }
 

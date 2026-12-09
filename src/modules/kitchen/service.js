@@ -9,13 +9,14 @@ const RECENT_SERVED = 12;
 
 /** Nothing about money ever leaves this function: kitchen screens get what to make, not what it costs. */
 const select = {
-  id: true, stationId: true, stationName: true, status: true, otherItems: true,
+  id: true, stationId: true, stationName: true, stationNo: true, status: true, otherItems: true,
   createdAt: true, acceptedAt: true, readyAt: true, servedAt: true, cancelledAt: true, cancelSeenAt: true,
   items: { select: { id: true, name: true, details: true, quantity: true }, orderBy: { name: 'asc' } },
   order: { select: { dailyNo: true, remarks: true, cashierName: true } },
   station: { select: { warnAfterMin: true, lateAfterMin: true } },
 };
 
+// orderNo = the number on the customer's receipt (whole order). stationNo = this station's own count for the day (null on tickets older than station numbers).
 const toTicket = ({ order, station, ...t }) => ({
   ...t, orderNo: order.dailyNo, remarks: order.remarks ?? null, takenBy: order.cashierName,
   warnAfterMin: station?.warnAfterMin ?? 5, lateAfterMin: station?.lateAfterMin ?? 10,

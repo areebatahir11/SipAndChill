@@ -660,6 +660,8 @@ model KitchenTicket {
   orderId      String
   stationId    String? // null only after a station was deleted
   stationName  String // snapshot
+  businessDate DateTime? @db.Date // the order's business day; null only on tickets older than station numbers
+  stationNo    Int? // this station's own number for that day: restarts at 1 every business day. The order's number (Order.dailyNo) is separate.
   status       String    @default("NEW")
   otherItems   Int       @default(0) // quantity in the same order that this station does not make
   createdAt    DateTime  @default(now())
@@ -676,6 +678,7 @@ model KitchenTicket {
   items   KitchenTicketItem[]
 
   @@unique([orderId, stationId])
+  @@unique([stationId, businessDate, stationNo])
   @@index([tenantId, status, createdAt])
   @@index([tenantId, createdAt])
   @@index([stationId])

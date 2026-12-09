@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { PERMISSIONS as P, PERMISSION_CATALOG, ROLE_CODES as R, ROLE_DEFAULTS, ROUTE_ACCESS, canManageRank, hasPermission, homeFor } from '../src/lib/permissions/codes.mjs';
+import { nextDelay, POLL, shouldPause, staleAfterMs } from '../src/lib/kitchen/polling.mjs';
 import { actionsFor, ageLevel, ageText, alarmFor, allowedFrom, buildTickets, stationFor } from '../src/lib/kitchen/rules.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -122,4 +123,62 @@ test('the order flow creates and cancels tickets inside its own transactions', (
   const src = read('src/modules/orders/service.js');
   assert.ok(src.indexOf('await createKitchenTickets(tx,') < src.indexOf('}, TX);'));
   assert.ok(src.includes('await cancelKitchenTickets(tx, auth.tenantId, id)'));
+});
+
+const numbersMigration = read('prisma/migrations/20261204180000_kitchen_station_numbers/migration.sql');
+
+test('station numbers: additive migration that only touches KitchenTicket and is unique per station per day', () => {
+  const sql = numbersMigration.replace(/--.*$/gm, '');
+  assert.ok(!/\bDROP\b|\bTRUNCATE\b|\bDELETE FROM\b|ALTER COLUMN|RENAME/i.test(sql));
+  for (const [, table] of sql.matchAll(/ALTER TABLE "(\w+)"/g)) assert.equal(table, 'KitchenTicket');
+  assert.ok(/ADD COLUMN "businessDate" DATE;/.test(sql) && /ADD COLUMN "stationNo" INTEGER;/.test(sql)); // nullable: old code keeps working
+  assert.ok(sql.includes('CREATE UNIQUE INDEX "KitchenTicket_stationId_businessDate_stationNo_key" ON "KitchenTicket"("stationId", "businessDate", "stationNo")'));
+  assert.ok(!/"Order"\s+SET|UPDATE "Order"/.test(sql)); // the order's own number is never rewritten
+  const schema = read('prisma/schema.prisma');
+  assert.ok(schema.includes('@@unique([stationId, businessDate, stationNo])'));
+});
+
+test('station numbers: each ticket gets its own station count, the order number stays the receipt number', () => {
+  const routing = read('src/modules/kitchen/routing.js');
+  assert.ok(/kitchenTicket\.aggregate\(\{ where: \{ tenantId: auth\.tenantId, stationId: ticket\.stationId, businessDate: order\.businessDate \}/.test(routing));
+  assert.ok(routing.includes('stationNo, businessDate: order.businessDate'));
+  const service = read('src/modules/kitchen/service.js');
+  assert.ok(service.includes('stationNo: true'));
+  assert.ok(service.includes('orderNo: order.dailyNo')); // unchanged: the whole-order number on the receipt
+});
+
+test('polling: fast while orders are open, slower when the board is empty, fast again after a failure', () => {
+  for (const [name, p] of Object.entries(POLL)) {
+    assert.ok(p.idleMs >= p.busyMs, name);
+    assert.equal(nextDelay(p, { hasOpen: true }), p.busyMs, name);
+    assert.equal(nextDelay(p, { hasOpen: false }), p.idleMs, name);
+    assert.equal(nextDelay(p, { hasOpen: false, failing: true }), p.busyMs, name); // a dropped connection heals at the fast pace
+  }
+  // The pace a cook sees must never be slower than the old fixed 4 s while there is work, and a new order is noticed within 8 s.
+  assert.equal(POLL.cook.busyMs, 4000);
+  assert.ok(POLL.cook.idleMs <= 8000);
+});
+
+test('polling: a screen pauses itself only when nothing is open AND nobody touched it for a long time', () => {
+  const p = POLL.cook;
+  assert.equal(shouldPause(p, { hasOpen: false, idleForMs: p.pauseAfterMs - 1 }), false);
+  assert.equal(shouldPause(p, { hasOpen: false, idleForMs: p.pauseAfterMs }), true);
+  assert.equal(shouldPause(p, { hasOpen: true, idleForMs: p.pauseAfterMs * 10 }), false); // never while an order is open
+  assert.equal(shouldPause(POLL.counter, { hasOpen: false, idleForMs: 1e12 }), false); // the counter strip never stops (it refreshes when an order is placed)
+  assert.ok(POLL.cook.pauseAfterMs >= 3 * 3600e3); // a quiet afternoon must not stop a kitchen screen
+});
+
+test('polling: the "Not connected" bar cannot fire falsely at the slower pace', () => {
+  for (const p of Object.values(POLL)) {
+    assert.equal(staleAfterMs(p, { hasOpen: true }), 15000);
+    assert.ok(staleAfterMs(p, { hasOpen: false }) > p.idleMs * 2);
+  }
+});
+
+test('polling: screens use the shared profiles and the hook never polls on a fixed timer', () => {
+  assert.ok(read('src/features/kitchen/KitchenBoard.js').includes('POLL.cook') && read('src/features/kitchen/KitchenBoard.js').includes('POLL.viewer'));
+  assert.ok(read('src/features/kitchen/CounterKitchenStatus.js').includes('POLL.counter'));
+  const hook = read('src/features/kitchen/useBoard.js');
+  assert.ok(!/setInterval/.test(hook.split('export function useNow')[0])); // only the 1 s display clock uses an interval; polling is timed from each answer
+  assert.ok(hook.includes('nextDelay(') && hook.includes('shouldPause('));
 });

@@ -4,19 +4,20 @@ import { Alert, Button, ButtonLink, Card, PageHeader } from '@/components/ui';
 import { useAuth } from '@/components/layout/AuthProvider';
 import { PERMISSIONS as P } from '@/lib/permissions/codes.mjs';
 import { actionsFor, ageText, alarmFor, STATUS } from '@/lib/kitchen/rules.mjs';
+import { POLL, staleAfterMs } from '@/lib/kitchen/polling.mjs';
 import useBoard, { useNow } from './useBoard';
 import TicketCard from './TicketCard';
 import { createSound } from './sound';
 import './kitchen.css';
 
 const COLUMNS = [[STATUS.NEW, 'New orders'], [STATUS.PREPARING, 'Preparing'], [STATUS.READY, 'Ready']];
-const STALE_MS = 15000;
 const FILTER_KEY = 'kds_station';
 
 export default function KitchenBoard() {
   const { can, permissions } = useAuth();
   const cooks = can(P.KITCHEN_PREPARE);
-  const { board, error, lastOk, skew, actionError, busyId, act } = useBoard({ everyMs: cooks ? 4000 : 6000, background: cooks });
+  const poll = cooks ? POLL.cook : POLL.viewer;
+  const { board, error, lastOk, skew, actionError, busyId, act, paused, resume } = useBoard({ poll, background: cooks });
   const now = useNow(skew);
 
   const [station, setStation] = useState('all');
@@ -94,7 +95,7 @@ export default function KitchenBoard() {
     return () => document.removeEventListener('fullscreenchange', onChange);
   }, []);
 
-  const offline = now - skew - (lastOk ?? openedAt) > STALE_MS;
+  const offline = !paused && now - skew - (lastOk ?? openedAt) > staleAfterMs(poll, { hasOpen: (board?.tickets.length ?? 0) > 0 });
   const card = (t) => <TicketCard key={t.id} ticket={t} now={now} actions={actionsFor(t, permissions)} busy={busyId === t.id} onAct={act} showStation={(board?.stations.length ?? 0) > 1} />;
 
   const controls = (
@@ -116,6 +117,12 @@ export default function KitchenBoard() {
           <p className="m-0 font-display text-xl font-extrabold">⚠ Not connected. New orders may be missing.</p>
           <p className="m-0">{error || 'Check the internet connection.'} {/sign in/i.test(error) && <a className="font-bold underline" href="/login">Sign in again</a>}</p>
         </div>
+      )}
+      {paused && (
+        <button type="button" role="alert" onClick={resume} className="mb-3 w-full cursor-pointer rounded-3xl bg-berry px-5 py-4 text-left text-white">
+          <span className="block font-display text-xl font-extrabold">⏸ Screen paused: not checking for new orders.</span>
+          <span className="block">It stopped itself after a long time with no orders. Tap here to start again.</span>
+        </button>
       )}
       {cooks && !soundOn && (
         <button type="button" onClick={toggleSound} className="mb-3 w-full cursor-pointer rounded-3xl border-2 border-dashed border-berry bg-petal px-5 py-4 text-left font-bold text-berry">
@@ -173,7 +180,7 @@ export default function KitchenBoard() {
             <details className="mt-5 rounded-3xl border border-peach bg-white px-5 py-3">
               <summary className="cursor-pointer font-semibold">Recently served ({served.length})</summary>
               <ul className="m-0 mt-2 grid list-none gap-1.5 p-0">
-                {served.map((t) => <li key={t.id} className="flex justify-between gap-3 border-b border-blush pb-1.5 text-sm last:border-0"><span className="min-w-0 break-words"><b>#{t.orderNo}</b> · {t.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}</span><span className="shrink-0 text-graphite">took {ageText(t.createdAt, new Date(t.servedAt).getTime())}</span></li>)}
+                {served.map((t) => <li key={t.id} className="flex justify-between gap-3 border-b border-blush pb-1.5 text-sm last:border-0"><span className="min-w-0 break-words"><b>#{t.stationNo ?? t.orderNo}</b>{t.stationNo != null && <> (Order #{t.orderNo})</>} · {t.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}</span><span className="shrink-0 text-graphite">took {ageText(t.createdAt, new Date(t.servedAt).getTime())}</span></li>)}
               </ul>
             </details>
           )}

@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui';
 import { useAuth } from '@/components/layout/AuthProvider';
 import { PERMISSIONS as P } from '@/lib/permissions/codes.mjs';
 import { actionsFor, ageText, STATUS, STATUS_LABEL } from '@/lib/kitchen/rules.mjs';
+import { POLL } from '@/lib/kitchen/polling.mjs';
 import useBoard, { useNow } from './useBoard';
 import { createSound } from './sound';
 import './kitchen.css';
@@ -22,7 +23,7 @@ export default function CounterKitchenStatus({ refreshKey }) {
 function StatusStrip({ refreshKey }) {
   const { can, permissions } = useAuth();
   const serves = can(P.KITCHEN_SERVE);
-  const { board, error, skew, actionError, busyId, act, reload } = useBoard({ everyMs: 6000 });
+  const { board, error, skew, actionError, busyId, act, reload } = useBoard({ poll: POLL.counter });
   const now = useNow(skew);
   const [confirmId, setConfirmId] = useState(null);
   const sound = useRef(null);
@@ -78,7 +79,7 @@ function StatusStrip({ refreshKey }) {
           <li key={t.id} className={`flex shrink-0 items-center gap-3 rounded-2xl border-2 px-3 py-2 ${CHIP[t.status]} ${t.status === STATUS.READY && serves ? 'kds-ring' : ''}`}>
             <span className="leading-tight">
               <b className="block text-lg">#{t.orderNo} · {STATUS_LABEL[t.status]}</b>
-              <small className="text-graphite">{t.stationName} · {ageText(t.createdAt, now)}</small>
+              <small className="text-graphite">{t.stationName}{t.stationNo != null ? ` #${t.stationNo}` : ''} · {ageText(t.createdAt, now)}</small>
             </span>
             {serves && actionsFor(t, permissions).includes('serve') && (
               <button type="button" disabled={busyId === t.id} onClick={() => serve(t)}
