@@ -9,7 +9,7 @@ import { activePromotion, currentOrUpcoming } from '@/lib/promotions/promotions.
 import { priceLines } from '@/lib/promotions/category-discounts.mjs';
 import { loadCategoryDiscounts } from '@/modules/menu/category-discounts';
 import { cancelKitchenTickets, createKitchenTickets, loadKitchenRoutes } from '@/modules/kitchen/routing';
-import { combinedDiscountLabel, hasSpecialDiscount, manualDiscountProblem, percentDiscountLabel, percentDiscountMinor, percentDiscountProblem } from '@/lib/promotions/manual-discount.mjs';
+import { combinedDiscountLabel, hasSpecialDiscount, laterDiscount, manualDiscountProblem, percentDiscountLabel, percentDiscountMinor, percentDiscountProblem } from '@/lib/promotions/manual-discount.mjs';
 import { consumption, fromMilli, maxServings, mergeLines, toMilli } from '@/lib/orders/recipe.mjs';
 import { businessDay, parseBusinessDay } from '@/lib/orders/dates.mjs';
 import { ATTENTION_GRACE_MS, ATTENTION_WINDOW_MS, nextPrintState, PRINT_STATUS } from '@/lib/orders/print-status.mjs';
@@ -351,13 +351,14 @@ export async function listPrintAttention(auth) {
 // ---------------------------------------------------------------------------
 /**
  * Records payment on an unpaid / partially paid order.
- * Optional special discount (percentage, hundredths in manualDiscountPercentH) added together with the payment. Rules, all checked HERE:
+ * Optional special discount, as a percentage (percentH, hundredths) or an amount (amountMinor). Rules, all checked HERE:
  *   - the person needs the same permission as the POS discount (orders.create);
- *   - only before any money was taken (so the percentage is of the whole bill) and only once per order (no stacking);
- *   - the amount comes from the order's own total in the database, with the same limit and Rs 1 minimum as the POS discount;
+ *   - unpaid and partially paid orders, once per order (no second special discount);
+ *   - worked out from the order's own total and paid amount in the database, see laterDiscount();
+ *   - with no money in this request, the discount must clear the whole balance;
  *   - discount, total, label and payment are saved in ONE transaction, guarded so a concurrent change makes it fail instead of double-discounting.
  */
-export async function addPayment(auth, id, payments, manualDiscountPercentH = 0) {
+export async function addPayment(auth, id, payments, { percentH = 0, amountMinor = 0 } = {}) {
   const order = await prisma.$transaction(async (tx) => {
     const o = await findOrder(auth, id, tx);
     if (o.status !== 'COMPLETED') throw new HttpError(409, 'A cancelled order cannot take payments.', 'CANCELLED');
@@ -367,16 +368,16 @@ export async function addPayment(auth, id, payments, manualDiscountPercentH = 0)
 
     let total = originalTotal;
     let discountMinor = 0;
-    if (manualDiscountPercentH > 0) {
+    if (percentH > 0 || amountMinor > 0) {
       if (!hasPermission(auth.permissions, P.ORDERS_CREATE)) throw new HttpError(403, 'You are not allowed to give a discount.', 'FORBIDDEN');
-      if (before > 0) throw new HttpError(409, 'A discount can only be added before any payment is taken on this order.', 'DISCOUNT_NOT_ALLOWED');
       if (hasSpecialDiscount(o.discountLabel)) throw new HttpError(409, 'This order already has a special discount.', 'DISCOUNT_NOT_ALLOWED');
-      const problem = percentDiscountProblem(manualDiscountPercentH, originalTotal);
-      if (problem) throw new HttpError(400, problem, 'BAD_DISCOUNT');
-      discountMinor = percentDiscountMinor(originalTotal, manualDiscountPercentH);
+      const given = laterDiscount({ percentH, amountMinor, totalMinor: originalTotal, paidMinor: before });
+      if (given.error) throw new HttpError(400, given.error, 'BAD_DISCOUNT');
+      discountMinor = given.minor;
       total = originalTotal - discountMinor;
     }
 
+    if (payments.length === 0 && total > before) throw new HttpError(400, 'Enter the amount received.', 'BAD_PAYMENT');
     const pay = settle(total, before, payments);
     await assertReferencesFree(tx, auth, pay);
 
@@ -388,15 +389,15 @@ export async function addPayment(auth, id, payments, manualDiscountPercentH = 0)
         ...(discountMinor > 0 ? {
           total: fromMinor(total),
           discount: fromMinor(toMinor(dec(o.discount)) + discountMinor),
-          discountLabel: combinedDiscountLabel(o.discountLabel, true, percentDiscountLabel(manualDiscountPercentH)),
+          discountLabel: combinedDiscountLabel(o.discountLabel, true, percentH > 0 ? percentDiscountLabel(percentH) : undefined),
         } : {}),
       },
     });
     if (applied.count === 0) throw new HttpError(409, 'This order was just updated. Please reload and try again.', 'CONFLICT');
-    await tx.payment.createMany({ data: paymentRows(auth, pay).map((r) => ({ ...r, orderId: id })) });
-    return { order: await findOrder(auth, id, tx), pay, discountMinor, originalTotal };
+    if (pay.rows.length > 0) await tx.payment.createMany({ data: paymentRows(auth, pay).map((r) => ({ ...r, orderId: id })) });
+    return { order: await findOrder(auth, id, tx), pay, discountMinor, originalTotal, before };
   }, TX);
-  await audit({ tenantId: auth.tenantId, userId: auth.user.id, action: 'order.payment_recorded', entity: 'Order', entityId: id, metadata: { ...payAudit(order.pay), ...(order.discountMinor > 0 ? { specialDiscount: fromMinor(order.discountMinor), specialDiscountPercent: manualDiscountPercentH / 100, totalBefore: fromMinor(order.originalTotal) } : {}) } });
+  await audit({ tenantId: auth.tenantId, userId: auth.user.id, action: 'order.payment_recorded', entity: 'Order', entityId: id, metadata: { ...payAudit(order.pay), ...(order.discountMinor > 0 ? { specialDiscount: fromMinor(order.discountMinor), ...(percentH > 0 ? { specialDiscountPercent: percentH / 100 } : {}), paidBefore: fromMinor(order.before), totalBefore: fromMinor(order.originalTotal) } : {}) } });
   return { order: toOrder(order.order), changeReturned: fromMinor(order.pay.changeMinor) };
 }
 

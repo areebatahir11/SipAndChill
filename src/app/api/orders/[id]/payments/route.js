@@ -7,6 +7,6 @@ import { addPayment } from '@/modules/orders/service';
 export const POST = handle(async (request, { params }) => {
   const auth = await requireApi(request, [P.PAYMENTS_RECORD]);
   const { id } = await params;
-  const { payments, manualDiscountPercentH } = paymentSchema.parse(await readJson(request));
-  return ok(await addPayment(auth, id, payments, manualDiscountPercentH), { status: 201 });
+  const { payments, manualDiscountPercentH, manualDiscountMinor } = paymentSchema.parse(await readJson(request));
+  return ok(await addPayment(auth, id, payments, { percentH: manualDiscountPercentH, amountMinor: manualDiscountMinor }), { status: 201 });
 });

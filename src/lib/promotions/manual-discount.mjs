@@ -110,3 +110,31 @@ export function parseManualDiscountPercent(text, payableMinor) {
   const error = percentDiscountProblem(percentH, payableMinor);
   return error ? { percentH: 0, minor: 0, error } : { percentH, minor: percentDiscountMinor(payableMinor, percentH), error: '' };
 }
+
+// ---------------------------------------------------------------------------
+// Discount given later, on the "Take payment" screen (unpaid AND partially paid orders).
+
+/**
+ * The one set of rules for the payment screen and the server.
+ *   percentH / amountMinor = what was typed (use one of the two)
+ *   totalMinor = the order total now, paidMinor = money already collected
+ * Rules: a percentage is of the whole order total; at most MAX_MANUAL_DISCOUNT_PERCENT of that total; never more than
+ * what is still outstanding; an order with no money collected yet keeps at least Rs 1 to pay.
+ * Returns { minor, error }.
+ */
+export function laterDiscount({ percentH = 0, amountMinor = 0, totalMinor, paidMinor }) {
+  const fail = (error) => ({ minor: 0, error });
+  if (![percentH, amountMinor].every((v) => Number.isSafeInteger(v) && v >= 0)) return fail('Discount cannot be negative.');
+  if (percentH > 0 && amountMinor > 0) return fail('Give the discount as a percentage or as an amount, not both.');
+  if (percentH > MAX_MANUAL_DISCOUNT_PERCENT_H) return fail(`Discount cannot be more than ${MAX_MANUAL_DISCOUNT_PERCENT}%.`);
+  const minor = percentH > 0 ? percentDiscountMinor(totalMinor, percentH) : amountMinor;
+  if (minor === 0) return { minor: 0, error: '' };
+  if (minor > maxLaterDiscountMinor(totalMinor)) return fail(`Discount cannot be more than ${MAX_MANUAL_DISCOUNT_PERCENT}% of the order total.`);
+  const outstanding = totalMinor - paidMinor;
+  if (minor > outstanding) return fail('Discount cannot be more than the outstanding amount.');
+  if (paidMinor === 0 && minor > outstanding - MIN_PAYABLE_MINOR) return fail('The customer must still pay at least Rs 1.');
+  return { minor, error: '' };
+}
+
+/** The most that can be taken off an order of this size. */
+export const maxLaterDiscountMinor = (totalMinor) => percentDiscountMinor(totalMinor, MAX_MANUAL_DISCOUNT_PERCENT_H);

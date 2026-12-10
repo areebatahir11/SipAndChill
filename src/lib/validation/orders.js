@@ -51,13 +51,16 @@ export const createOrderSchema = z.object({
 export const paymentSchema = z.object({
   payments: paymentList.optional(),
   amountReceived: money('Amount received').default('0'),
-  // Optional special discount (percentage) added together with this payment. The server checks it against the real order.
+  // Optional special discount added with this payment: a percentage OR an amount in rupees. The server checks it against the real order.
   discountPercent: percentField(),
-}).transform(({ amountReceived, payments, discountPercent, ...rest }) => ({
+  discountAmount: money('Discount').default('0'),
+}).transform(({ amountReceived, payments, discountPercent, discountAmount, ...rest }) => ({
   ...rest,
   manualDiscountPercentH: discountPercent,
+  manualDiscountMinor: discountAmount,
   payments: payments ?? (amountReceived > 0 ? [{ method: 'CASH', amountMinor: amountReceived, reference: null }] : []),
-})).refine((v) => v.payments.length > 0, { message: 'Enter the amount received.', path: ['payments'] });
+  // No money is fine only when a discount clears the whole balance: addPayment() checks that.
+})).refine((v) => v.payments.length > 0 || v.manualDiscountPercentH > 0 || v.manualDiscountMinor > 0, { message: 'Enter the amount received.', path: ['payments'] });
 
 /** Remarks on an order: trimmed, at most 300 characters. Blank clears them (stored as null). */
 export const MAX_REMARKS = 300;

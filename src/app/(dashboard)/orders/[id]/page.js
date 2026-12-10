@@ -26,7 +26,7 @@ export default async function OrderDetailPage({ params }) {
       <PageHeader title={`Order #${order.orderNo} · ${dayLabel(order.businessDate)}`} sub={`${dateTime(order.createdAt)} · Cashier: ${order.cashierName}`}>
         <OrderStatusPills order={order} />
         {has(P.RECEIPTS_PRINT) && <PrintStatusPill status={order.printStatus} attempts={order.printAttempts} />}
-        <OrderActions orderId={order.id} outstanding={order.outstanding} canPay={open && order.paymentStatus !== 'PAID' && has(P.PAYMENTS_RECORD)} canDiscount={open && order.paymentStatus === 'UNPAID' && Number(order.amountPaid) === 0 && !hasSpecialDiscount(order.discountLabel) && has(P.ORDERS_CREATE)} canCancel={open && has(P.ORDERS_CANCEL)} canPrint={has(P.RECEIPTS_PRINT)} />
+        <OrderActions orderId={order.id} outstanding={order.outstanding} total={order.total} paid={order.amountPaid} canPay={open && order.paymentStatus !== 'PAID' && has(P.PAYMENTS_RECORD)} canDiscount={open && order.paymentStatus !== 'PAID' && !hasSpecialDiscount(order.discountLabel) && has(P.ORDERS_CREATE)} canCancel={open && has(P.ORDERS_CANCEL)} canPrint={has(P.RECEIPTS_PRINT)} />
       </PageHeader>
 
       {order.status === 'CANCELLED' && <Card className="mb-4 border-graphite"><b>Cancelled</b> on {dateTime(order.cancelledAt)}. Reason: {order.cancelReason}</Card>}
