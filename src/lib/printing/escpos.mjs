@@ -60,6 +60,17 @@ export function wrap(value, cols) {
   return lines;
 }
 
+/** Like wrap(), but when the text needs several lines they are made about equally long, so a centred address never ends in a lone "II". */
+export function wrapBalanced(value, cols) {
+  const lines = wrap(value, cols);
+  if (lines.length < 2) return lines;
+  for (let w = Math.ceil(String(value ?? '').replace(/\s+/g, ' ').trim().length / lines.length); w < cols; w++) {
+    const tryLines = wrap(value, w);
+    if (tryLines.length <= lines.length && tryLines.every((l) => l.length <= w)) return tryLines;
+  }
+  return lines;
+}
+
 /** Splits bytes into pieces of at most `size` bytes (printers have small receive buffers). */
 export function chunk(bytes, size) {
   const out = [];
@@ -106,6 +117,8 @@ export class EscPos {
     const space = Math.max(this.cols - r.length - 1, 0);
     return this.line(l.slice(0, space).padEnd(this.cols - r.length) + r);
   }
+  /** Tiny extra paper feed in printer dots (ESC J), used to give list items a little air without a whole blank line. */
+  gap(dots = 12) { this.dots += dots; return this.raw(ESC, 0x4a, Math.min(Math.max(dots, 0), 255)); }
   feed(n = 1) { this.dots += LINE_DOTS * n; return this.raw(ESC, 0x64, Math.min(Math.max(n, 0), 255)); }
   /**
    * Cut. Printers without a cutter simply ignore it. Three styles, because cheap printers differ in what they understand:
@@ -178,7 +191,7 @@ export function receiptToEscPos(model, opts = {}) {
       }
       p.align(align).bold(bold);
       const per = Math.floor(cols / size);
-      for (const l of wrap(toAscii(text).text, per)) p.size(size, size === 2 ? 2 : 1).line(l);
+      for (const l of (align === 'center' ? wrapBalanced : wrap)(toAscii(text).text, per)) p.size(size, size === 2 ? 2 : 1).line(l);
       p.size(1, 1).bold(false);
     };
 
@@ -196,35 +209,36 @@ export function receiptToEscPos(model, opts = {}) {
     p.row('Cashier', String(model.cashierName ?? ''));
     p.hr();
 
-    // items, one compact block each: [big bold "2x"] name ........ [tall bold line total]
+    // items, one compact block each: [tall bold "2x"] name ........ [tall bold line total]
     // "@ price each" is printed underneath only when the quantity is more than 1 (for 1 it would repeat the total).
     // Names that need a picture (Urdu ...) cannot share a line with text: the picture goes under the quantity/amount line.
-    for (const l of model.lines) {
+    model.lines.forEach((l, idx) => {
+      if (idx > 0) p.gap(12);                         // a little air between items
       const qty = `${l.quantity}x`;
       const amt = String(l.lineTotal);
-      const qtyCols = qty.length * 2;                 // the quantity is double width: 2 columns per character
+      const qtyCols = qty.length;                     // the quantity is double HEIGHT only (same width as normal text): tall, bold, but not wide
       const indent = qtyCols + 1;                     // wrapped name lines and the "@ each" line start under the name
       const each = Number(l.quantity) > 1 ? `${' '.repeat(indent)}@ ${l.unitPrice} each` : null;
       const asPicture = makePicture && needsPicture(l.name);
       if (asPicture) {
-        p.align('left').mixed([{ text: qty, w: 2, h: 2, bold: true }, { text: ' '.repeat(Math.max(cols - qtyCols - amt.length, 1)) }, { text: amt, h: 2, bold: true }]);
+        p.align('left').mixed([{ text: qty, h: 2, bold: true }, { text: ' '.repeat(Math.max(cols - qtyCols - amt.length, 1)) }, { text: amt, h: 2, bold: true }]);
         put(l.name, { bold: true });
         if (each) p.align('left').line(each.trim());
       } else {
         const norm = String(toAscii(l.name).text).replace(/\s+/g, ' ').trim();
-        const firstW = Math.max(cols - indent - amt.length, 6);   // room for the name on the line that also carries the amount
+        const firstW = Math.max(cols - indent - amt.length - 1, 6); // room for the name on the line that also carries the amount (keeps one space before it)
         const first = wrap(norm, firstW)[0];
         const rest = norm.slice(first.length).trim();
         const more = rest ? wrap(rest, Math.max(cols - indent, 8)) : [];
         p.align('left').mixed([
-          { text: qty, w: 2, h: 2, bold: true },
+          { text: qty, h: 2, bold: true },
           { text: ` ${first}`.padEnd(cols - qtyCols - amt.length), bold: true },
           { text: amt, h: 2, bold: true },
         ]);
         for (const m of more) p.bold(true).line(' '.repeat(indent) + m).bold(false);
         if (each) p.line(each);
       }
-    }
+    });
     p.hr();
 
     // totals

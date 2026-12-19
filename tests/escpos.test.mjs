@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildReceipt } from '../src/lib/orders/receipt.mjs';
 import {
-  COLS, EscPos, chunk, drawerOnly, formatDate, needsPicture, receiptToEscPos, receiptsPerRoll, testSlip, toAscii, wrap,
+  COLS, EscPos, chunk, drawerOnly, formatDate, needsPicture, receiptToEscPos, receiptsPerRoll, testSlip, toAscii, wrap, wrapBalanced,
 } from '../src/lib/printing/escpos.mjs';
 
 const order = (over = {}) => ({
@@ -73,7 +73,7 @@ test('receipt: every line fits the paper (32 / 48 characters) and the job ends w
   for (const paper of [58, 80]) {
     const { bytes } = receiptToEscPos(model(), { paper });
     // strip control sequences, then check each printable line
-    const plain = asText(bytes).replace(/\x1b[@]|\x1bt.|\x1ba.|\x1bE.|\x1bd.|\x1d!.|\x1dVB./g, '');
+    const plain = asText(bytes).replace(/\x1b[@]|\x1bt.|\x1ba.|\x1bE.|\x1bd.|\x1bJ.|\x1d!.|\x1dVB./g, '');
     for (const l of plain.split('\n')) assert.ok(l.length <= COLS[paper], `${paper}mm line too long: "${l}"`);
     assert.deepEqual([...bytes].slice(-4), [0x1d, 0x56, 0x42, 0x00]);
     assert.ok(has(bytes, 'Sip & Chill'));
@@ -89,12 +89,12 @@ test('receipt: long item names wrap instead of being cut off', () => {
   assert.ok(text.includes('Chocolate Shake with'));
   assert.ok(text.includes('Extra Ice Cream and') && text.includes('Chunks'));
 });
-test('receipt: quantity is printed big and bold (double width + height) before the item name, and lines still fit', () => {
+test('receipt: quantity is printed tall and bold (double height, normal width) before the item name, and lines still fit', () => {
   for (const paper of [58, 80]) {
     const { bytes } = receiptToEscPos(model(), { paper });
     const b = Buffer.from(bytes);
-    const big = Buffer.concat([Buffer.from([0x1d, 0x21, 0x11, 0x1b, 0x45, 0x01]), Buffer.from('2x')]); // GS ! 0x11, ESC E 1, "2x"
-    assert.ok(b.includes(big), 'quantity is double size and bold');
+    const big = Buffer.concat([Buffer.from([0x1d, 0x21, 0x01, 0x1b, 0x45, 0x01]), Buffer.from('2x')]); // GS ! 0x01 (double height), ESC E 1, "2x"
+    assert.ok(b.includes(big), 'quantity is double height and bold');
     assert.ok(asText(bytes).includes('@ Rs 250 each'));        // quantity 2: unit price is shown
     assert.ok(!asText(bytes).includes('@ Rs 200 each'));       // quantity 1: it would only repeat the total
     assert.ok(has(bytes, [0x1d, 0x21, 0x01, 0x1b, 0x45, 0x01]) , 'line total is double height and bold');
@@ -165,4 +165,18 @@ test('cut styles: standard feeds+cuts by itself, older printers get 6 lines of f
   assert.equal(feedOf(receiptToEscPos(model, { paper: 80, cutStyle: 'partial' })), 6);
   assert.deepEqual([...testSlip({ paper: 80, cutStyle: 'full' }).bytes.slice(-3)], [0x1d, 0x56, 0x00]);
   assert.equal([...receiptToEscPos(model, { paper: 80, cut: false }).bytes].join(',').includes('29,86'), false);       // cut off = no cut command
+});
+
+test('wrapBalanced: a centred address is split into similar lines, never a lone last word', () => {
+  const addr = 'Shop No 97-F (D-Market) Al Rehman Garden Phase II';
+  assert.deepEqual(wrap(addr, 48).at(-1), 'II');                        // plain wrap leaves the orphan
+  const lines = wrapBalanced(addr, 48);
+  assert.equal(lines.length, 2);
+  assert.ok(lines.every((l) => l.length <= 48) && lines.at(-1).length > 10);
+  assert.deepEqual(wrapBalanced('short', 48), ['short']);
+});
+
+test('receipt: the item amount never touches the name (at least one space between them)', () => {
+  const long = model({ items: [{ name: 'Chocolate Shake with Extra Ice Cream and Brownie Chunks', quantity: 1, unitPrice: '2400.00', lineTotal: '2400.00' }] });
+  for (const paper of [58, 80]) assert.ok(/ Rs 2,400\n/.test(asText(receiptToEscPos(long, { paper }).bytes).replace(/\x1b[@]|\x1bt.|\x1ba.|\x1bE.|\x1bd.|\x1bJ.|\x1d!./g, '')), `${paper}mm`);
 });
