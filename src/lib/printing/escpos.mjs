@@ -88,6 +88,17 @@ export class EscPos {
   text(value) { const { text } = toAscii(value); for (const ch of text) this.buf.push(ch.charCodeAt(0)); return this; }
   line(value = '') { this.text(value); this.buf.push(LF); this.dots += LINE_DOTS * this.hMul; return this; }
   hr(ch = '-') { return this.line(ch.repeat(this.cols)); }
+  /** One line made of pieces in different styles, e.g. a big "2x" next to a normal item name. parts = [{ text, w, h, bold }]. */
+  mixed(parts) {
+    let tallest = 1;
+    for (const part of parts) {
+      this.size(part.w ?? 1, part.h ?? 1).bold(!!part.bold).text(part.text);
+      tallest = Math.max(tallest, part.h ?? 1);
+    }
+    this.size(1, 1).bold(false).buf.push(LF);
+    this.dots += LINE_DOTS * tallest;
+    return this;
+  }
   /** Left text and right text on one line (right side always kept whole; the left side is cut to fit). */
   row(left, right) {
     const r = toAscii(right).text;
@@ -175,20 +186,44 @@ export function receiptToEscPos(model, opts = {}) {
     put(model.businessName, { bold: true, align: 'center', size: model.businessName && model.businessName.length <= cols / 2 ? 2 : 1 });
     if (model.address) put(model.address, { align: 'center' });
     if (model.phone) put(`Tel: ${model.phone}`, { align: 'center' });
-    p.align('left').hr();
+    p.align('left').hr('=');
     if (model.cancelled) { put('*** CANCELLED ***', { bold: true, align: 'center' }); }
 
     // order info
     p.align('left');
-    p.row('Order #', String(model.orderNo));
+    p.bold(true).size(1, 2).row('Order #', String(model.orderNo)).size(1, 1).bold(false); // order number: double height, easy to call out
     p.row('Date', formatDate(model.createdAt));
     p.row('Cashier', String(model.cashierName ?? ''));
     p.hr();
 
-    // items: name on its own line(s), then "qty x price .... total"
+    // items, one compact block each: [big bold "2x"] name ........ [tall bold line total]
+    // "@ price each" is printed underneath only when the quantity is more than 1 (for 1 it would repeat the total).
+    // Names that need a picture (Urdu ...) cannot share a line with text: the picture goes under the quantity/amount line.
     for (const l of model.lines) {
-      put(l.name, { bold: true });
-      p.align('left').row(`${l.quantity} x ${l.unitPrice}`, l.lineTotal);
+      const qty = `${l.quantity}x`;
+      const amt = String(l.lineTotal);
+      const qtyCols = qty.length * 2;                 // the quantity is double width: 2 columns per character
+      const indent = qtyCols + 1;                     // wrapped name lines and the "@ each" line start under the name
+      const each = Number(l.quantity) > 1 ? `${' '.repeat(indent)}@ ${l.unitPrice} each` : null;
+      const asPicture = makePicture && needsPicture(l.name);
+      if (asPicture) {
+        p.align('left').mixed([{ text: qty, w: 2, h: 2, bold: true }, { text: ' '.repeat(Math.max(cols - qtyCols - amt.length, 1)) }, { text: amt, h: 2, bold: true }]);
+        put(l.name, { bold: true });
+        if (each) p.align('left').line(each.trim());
+      } else {
+        const norm = String(toAscii(l.name).text).replace(/\s+/g, ' ').trim();
+        const firstW = Math.max(cols - indent - amt.length, 6);   // room for the name on the line that also carries the amount
+        const first = wrap(norm, firstW)[0];
+        const rest = norm.slice(first.length).trim();
+        const more = rest ? wrap(rest, Math.max(cols - indent, 8)) : [];
+        p.align('left').mixed([
+          { text: qty, w: 2, h: 2, bold: true },
+          { text: ` ${first}`.padEnd(cols - qtyCols - amt.length), bold: true },
+          { text: amt, h: 2, bold: true },
+        ]);
+        for (const m of more) p.bold(true).line(' '.repeat(indent) + m).bold(false);
+        if (each) p.line(each);
+      }
     }
     p.hr();
 
@@ -208,10 +243,11 @@ export function receiptToEscPos(model, opts = {}) {
       p.row('Change Returned', model.change);
     }
     if (model.hasOutstanding && !model.cancelled) p.bold(true).row('Outstanding', model.outstanding).bold(false);
-    p.row('Payment Status', STATUS[model.paymentStatus] ?? String(model.paymentStatus));
-    p.hr();
+    p.align('center').bold(true).size(1, 2).line(`[ ${STATUS[model.paymentStatus] ?? String(model.paymentStatus)} ]`).size(1, 1).bold(false);
+    p.align('left').hr('=');
 
     if (model.footer) put(model.footer, { align: 'center' });
+    p.align('center').line('* * *');
 
     p.align('left').feed(feedLines);
     if (opts.cut !== false) p.cut(cutStyle);

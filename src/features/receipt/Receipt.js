@@ -17,19 +17,23 @@ export default function Receipt({ model: r, width, orderId, autoprint }) {
           {r.address && <div>{r.address}</div>}
           {r.phone && <div>Tel: {r.phone}</div>}
         </header>
-        <hr />
+        <hr className="dots" />
         {r.cancelled && <div className="center banner">*** CANCELLED ***</div>}
         <div className="meta">
-          <div><span>Order #</span><b>{r.orderNo}</b></div>
+          <div className="orderno"><span>Order</span><b>#{r.orderNo}</b></div>
           <div><span>Date</span><span>{formatDate(r.createdAt)}</span></div>
           <div><span>Cashier</span><span>{r.cashierName}</span></div>
         </div>
-        <hr />
+        <hr className="dots" />
         <div className="items">
           {r.lines.map((l, i) => (
             <div key={i} className="item">
-              <div className="name">{l.name}</div>
-              <div className="row"><span>{l.quantity} x {l.unitPrice}</span><span>{l.lineTotal}</span></div>
+              <span className="qty">{l.quantity}&times;</span>
+              <div>
+                <div className="name">{l.name}</div>
+                {Number(l.quantity) > 1 && <div className="each">@ {l.unitPrice} each</div>}
+              </div>
+              <span className="amt">{l.lineTotal}</span>
             </div>
           ))}
         </div>
@@ -55,9 +59,9 @@ export default function Receipt({ model: r, width, orderId, autoprint }) {
             </>
           )}
           {r.hasOutstanding && !r.cancelled && <div className="row"><b>Outstanding</b><b>{r.outstanding}</b></div>}
-          <div className="row"><span>Status</span><b>{r.paymentStatus === 'PAID' ? 'PAID' : r.paymentStatus === 'PARTIAL' ? 'PARTIALLY PAID' : 'UNPAID'}</b></div>
+          <div className="stamp">{r.paymentStatus === 'PAID' ? 'PAID' : r.paymentStatus === 'PARTIAL' ? 'PARTIALLY PAID' : 'UNPAID'}</div>
         </div>
-        <hr />
+        <hr className="dots" />
         {r.footer && <footer className="center">{r.footer}</footer>}
       </article>
     </div>

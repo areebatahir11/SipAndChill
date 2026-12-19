@@ -1,26 +1,65 @@
 /* Thermal receipt.
    Printers cannot print on the whole paper: 58mm paper prints about 48mm, 80mm paper about 72mm, and many drivers shave off a bit more.
    So the receipt is drawn clearly INSIDE that area (44mm / 68mm). --receipt-trim lets the cashier make it narrower or wider on this
-   device (PrintControls "Narrower / Wider") if the right edge is still cut. */
+   device (PrintControls "Narrower / Wider") if the right edge is still cut.
+   Design rule: thermal heads are 1-bit black/white, so style comes from weight, size, borders and spacing, never grey or background fills
+   (browsers drop backgrounds when printing unless "background graphics" is on). */
 .receipt-page { min-height: 100vh; background: #ece7f4; padding: 16px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: 520px; margin: 0 auto 16px; }
 .toolbar .hint { flex-basis: 100%; margin: 0; color: #675b7b; font-size: 13px; }
 
-.receipt { margin: 0 auto; background: #fff; color: #000; padding: 4mm 2mm 8mm; box-shadow: 0 2px 10px rgba(0,0,0,.2); box-sizing: border-box;
-  font-family: ui-monospace, "Cascadia Mono", "Courier New", monospace; font-size: 12px; line-height: 1.35; }
-.receipt.w58 { width: calc(44mm + var(--receipt-trim, 0mm)); font-size: 10px; }
+.receipt { margin: 0 auto; background: #fff; color: #000; padding: 3mm 2mm 8mm; box-shadow: 0 6px 24px rgba(40,20,80,.18); border-radius: 4px; box-sizing: border-box;
+  font-family: var(--font-ui), system-ui, "Cascadia Mono", "Courier New", monospace; font-size: 11px; line-height: 1.25;
+  font-variant-numeric: tabular-nums; text-rendering: optimizeLegibility; }
+.receipt.w58 { width: calc(44mm + var(--receipt-trim, 0mm)); font-size: 9px; }
 .receipt.w80 { width: calc(68mm + var(--receipt-trim, 0mm)); }
-.receipt hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+
+/* Dividers */
+.receipt hr { border: 0; border-top: 1px dashed #000; margin: 5px 0; }
+.receipt hr.dots { border-top: 2px dotted #000; }
+.receipt hr.strong { border-top: 2px solid #000; }
+
+/* Header */
 .receipt .center { text-align: center; overflow-wrap: anywhere; }
-.receipt .biz { margin: 0 0 2px; font-size: 1.35em; font-weight: 700; overflow-wrap: anywhere; }
-.receipt .banner { font-weight: 700; margin-bottom: 4px; }
+.receipt .biz { margin: 0 0 3px; font-family: var(--font-head), system-ui, sans-serif; font-size: 1.35em; font-weight: 800; line-height: 1.1;
+  letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere; }
+.receipt header div { font-size: .85em; font-weight: 500; }
+.receipt .banner { font-family: var(--font-head), system-ui, sans-serif; font-weight: 800; letter-spacing: .08em; border: 2px solid #000; border-radius: 6px; padding: 2px 4px; margin-bottom: 6px; }
+
 /* Left text may wrap, the right-hand value (amount, date) never wraps and is never pushed out of the paper. */
 .receipt .meta > div, .receipt .row { display: flex; justify-content: space-between; gap: 4px; }
 .receipt .row > :first-child, .receipt .meta > div > :first-child { min-width: 0; overflow-wrap: anywhere; }
 .receipt .row > :last-child, .receipt .meta > div > :last-child { flex: none; white-space: nowrap; text-align: right; }
-.receipt .item { margin-bottom: 4px; break-inside: avoid; }
-.receipt .item .name { font-weight: 700; overflow-wrap: anywhere; }
-.receipt .grand { font-size: 1.25em; font-weight: 700; margin: 3px 0; }
+.receipt .meta { font-size: .85em; }
+
+/* Order number: boxed and large, the first thing staff look for. */
+.receipt .meta > .orderno { align-items: center; border: 2px solid #000; border-radius: 6px; padding: 1px 6px; margin-bottom: 3px; }
+.receipt .orderno > :first-child { font-family: var(--font-head), system-ui, sans-serif; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: .85em; }
+.receipt .orderno > :last-child { font-family: var(--font-head), system-ui, sans-serif; font-weight: 800; font-size: 1.4em; line-height: 1.1; }
+
+/* Items: [ 2x ]  Name ............ 500
+                  @ 250 each            */
+.receipt .item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 6px; align-items: start; margin-bottom: 5px; break-inside: avoid; }
+.receipt .item .qty { min-width: 2.2em; box-sizing: border-box; text-align: center; border: 2px solid #000; border-radius: 6px; padding: 0 4px;
+  font-family: var(--font-head), system-ui, sans-serif; font-weight: 800; font-size: 1.35em; line-height: 1.15; white-space: nowrap; }
+.receipt.w58 .item .qty { font-size: 1.2em; min-width: 2em; padding: 0 3px; }
+.receipt .item .name { font-family: var(--font-head), system-ui, sans-serif; font-weight: 600; font-size: .95em; line-height: 1.15; overflow-wrap: anywhere; }
+.receipt .item .each { font-size: .78em; font-weight: 500; }
+.receipt .item .amt { font-family: var(--font-head), system-ui, sans-serif; font-weight: 800; font-size: 1.3em; line-height: 1.15; white-space: nowrap; text-align: right; }
+
+/* Totals */
+.receipt .totals { font-size: .85em; }
+/* Small labels, bold amounts: the numbers are what people look at. */
+.receipt .totals .row > :last-child { font-weight: 700; }
+.receipt .totals .row { margin: 1px 0; }
+.receipt .grand { font-family: var(--font-head), system-ui, sans-serif; font-size: 1.6em; font-weight: 800; letter-spacing: .02em;
+  border-top: 2px solid #000; border-bottom: 2px solid #000; padding: 2px 0; margin: 4px 0; }
+.receipt .stamp { text-align: center; border: 2px solid #000; border-radius: 6px; padding: 1px 6px; margin-top: 5px;
+  font-family: var(--font-head), system-ui, sans-serif; font-weight: 800; font-size: 1em; letter-spacing: .16em; }
+
+/* Footer */
+.receipt footer { font-family: var(--font-head), system-ui, sans-serif; font-weight: 600; font-size: .9em; margin-top: 1px; }
+.receipt footer::after { content: "* * *"; display: block; letter-spacing: .5em; margin-top: 4px; font-weight: 700; }
 
 @media print {
   /* Height must follow the receipt, never the screen: a leftover 100vh / min-height makes the printer feed a long blank strip or a second slip. */
@@ -29,6 +68,7 @@
   .receipt-page { min-height: 0 !important; height: auto; padding: 0; background: #fff; overflow: hidden; }
   /* 8 mm of blank paper under the last line: the cutter sits a few millimetres after the print head, so without it the cut can run through the
      "Thank you" line. Same bottom value as on screen, so the page height measured on screen (PrintControls) is the printed height. */
-  .receipt { margin: 0; box-shadow: none; padding: 2mm 1mm 8mm; break-inside: avoid; }
+  /* Centred on the paper: the head prints the middle of the roll (80mm paper -> 72mm, 4mm unprinted each side), so a left-aligned slip leaves all the spare room on the right. */
+  .receipt { margin: 0 auto; box-shadow: none; border-radius: 0; padding: 2mm 1mm 8mm; break-inside: avoid; }
   .receipt, .receipt * { color: #000 !important; }
 }

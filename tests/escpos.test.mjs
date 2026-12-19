@@ -86,8 +86,20 @@ test('receipt: every line fits the paper (32 / 48 characters) and the job ends w
 test('receipt: long item names wrap instead of being cut off', () => {
   const { bytes } = receiptToEscPos(model(), { paper: 58 });
   const text = asText(bytes);
-  assert.ok(text.includes('Chocolate Shake with Extra Ice'));
-  assert.ok(text.includes('Brownie Chunks'));
+  assert.ok(text.includes('Chocolate Shake with'));
+  assert.ok(text.includes('Extra Ice Cream and') && text.includes('Chunks'));
+});
+test('receipt: quantity is printed big and bold (double width + height) before the item name, and lines still fit', () => {
+  for (const paper of [58, 80]) {
+    const { bytes } = receiptToEscPos(model(), { paper });
+    const b = Buffer.from(bytes);
+    const big = Buffer.concat([Buffer.from([0x1d, 0x21, 0x11, 0x1b, 0x45, 0x01]), Buffer.from('2x')]); // GS ! 0x11, ESC E 1, "2x"
+    assert.ok(b.includes(big), 'quantity is double size and bold');
+    assert.ok(asText(bytes).includes('@ Rs 250 each'));        // quantity 2: unit price is shown
+    assert.ok(!asText(bytes).includes('@ Rs 200 each'));       // quantity 1: it would only repeat the total
+    assert.ok(has(bytes, [0x1d, 0x21, 0x01, 0x1b, 0x45, 0x01]) , 'line total is double height and bold');
+    assert.ok(asText(bytes).includes('Cold Coffee'));
+  }
 });
 test('receipt: outstanding amount and partial status are printed; cancelled banner for cancelled orders', () => {
   const partial = receiptToEscPos(model({ paymentStatus: 'PARTIAL', amountPaid: '300.00', payments: [{ amountReceived: '300.00', changeReturned: '0.00' }] }), { paper: 80 }).bytes;

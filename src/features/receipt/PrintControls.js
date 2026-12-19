@@ -64,11 +64,14 @@ export default function PrintControls({ orderId, width, autoprint, model }) {
     // Browser print window. The timer + its cleanup live together here (no "already fired" guard around them): in development
     // React runs every effect twice, and a guard would let the first run's timer be cancelled by the cleanup and never re-armed,
     // so the print dialog would never open.
-    const t = setTimeout(() => window.print(), 400); // let fonts/layout settle first
+    // Wait for the web fonts too (otherwise the first slip can print in a fallback font with a different height), then a short pause for layout.
+    let cancelled = false, t;
+    const ready = document.fonts?.ready ?? Promise.resolve();
+    ready.catch(() => {}).then(() => { if (!cancelled) t = setTimeout(() => window.print(), 300); });
     // The tab was only opened to print: close it afterwards so the cashier is back on the counter screen.
     const close = () => { try { window.close(); } catch { /* the browser may refuse; harmless */ } };
     window.addEventListener('afterprint', close, { once: true });
-    return () => { clearTimeout(t); window.removeEventListener('afterprint', close); };
+    return () => { cancelled = true; clearTimeout(t); window.removeEventListener('afterprint', close); };
   }, [autoprint, hydrated, direct, model, width, printer]);
 
   const btn = 'rounded-full border px-4 py-2 font-semibold disabled:opacity-60';
