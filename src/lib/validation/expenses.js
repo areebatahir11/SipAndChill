@@ -58,6 +58,15 @@ export const purgeExpenseSchema = z.object({
   confirm: z.string().trim().refine((v) => v === PURGE_CONFIRM_PHRASE, `Type ${PURGE_CONFIRM_PHRASE} to confirm.`),
 });
 
+/** Fixing a wrong stock purchase: take it all back (stock and money), or keep the stock and correct the money. */
+export const reversePurchaseSchema = z
+  .object({
+    mode: z.enum(['REVERSE', 'AMOUNT'], { errorMap: () => ({ message: 'Choose what to fix.' }) }),
+    reason: z.string().trim().min(3, 'Please write a short reason.').max(180),
+    amount: z.preprocess((v) => (v === '' || v == null ? undefined : v), amountMinor('Correct amount').optional()),
+  })
+  .refine((v) => v.mode !== 'AMOUNT' || v.amount !== undefined, { message: 'Enter the correct amount.', path: ['amount'] });
+
 export const createCategorySchema = z.object({ name: requiredName('Name') });
 export const updateCategorySchema = z
   .object({ name: requiredName('Name').optional(), isActive: z.boolean().optional() })

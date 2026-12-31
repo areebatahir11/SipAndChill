@@ -9,7 +9,7 @@ const LABEL = {
   method: { CASH: 'Cash', JAZZCASH: 'JazzCash', EASYPAISA: 'Easypaisa', BANK_TRANSFER: 'Bank transfer' },
   source: { MANUAL: 'Entered by hand', STOCK_PURCHASE: 'Stock purchase' },
   kind: { INGREDIENT: 'Ingredient', MATERIAL: 'Supply / material' },
-  move: { OPENING: 'Opening stock', PURCHASE: 'Purchase', USAGE: 'Used in a sale', WASTAGE: 'Wastage', ADJUSTMENT: 'Stock count correction', ORDER_CANCEL: 'Returned (cancelled order)' },
+  move: { OPENING: 'Opening stock', PURCHASE: 'Purchase', USAGE: 'Used in a sale', WASTAGE: 'Wastage', ADJUSTMENT: 'Stock count correction', ORDER_CANCEL: 'Returned (cancelled order)', PURCHASE_REVERSAL: 'Purchase reversed' },
 };
 const nice = (map, v) => map[v] ?? (v ? String(v) : '');
 const yesNo = (b) => (b ? 'Yes' : 'No');

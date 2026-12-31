@@ -4,7 +4,7 @@ import { Alert, Modal, Pill } from '@/components/ui';
 import { api } from '@/lib/api-client';
 import { dateTime } from '@/lib/format';
 
-const LABEL = { OPENING: 'Opening', PURCHASE: 'Stock in', ADJUSTMENT: 'Count', WASTAGE: 'Wastage', USAGE: 'Used in order' };
+const LABEL = { OPENING: 'Opening', PURCHASE: 'Stock in', ADJUSTMENT: 'Count', WASTAGE: 'Wastage', USAGE: 'Used in order', PURCHASE_REVERSAL: 'Purchase reversed' };
 
 export default function MovementsDialog({ item, onClose }) {
   const [rows, setRows] = useState(null);

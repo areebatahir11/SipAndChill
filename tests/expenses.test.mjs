@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   DEFAULT_CATEGORIES, STOCK_PURCHASE_CATEGORY, businessDateBounds, dateProblem, decimalToMinor, leftAfterSpending,
-  lineTotalMinor, minorToNumber, parseAmountMinor, purchaseTotals, voidProblem,
+  lineTotalMinor, minorToNumber, parseAmountMinor, purchaseTotals, voidProblem, averageCost, costAfterReversal,
 } from '../src/lib/expenses.mjs';
 import { PAYMENT_METHODS } from '../src/lib/payments.mjs';
 import { resolveRange } from '../src/lib/orders/dates.mjs';
@@ -139,4 +139,26 @@ test('migration matches the app: methods, sources, positive amounts, void rule',
   assert.ok(sql.includes('DECIMAL(12,2)'));
   const schema = read('prisma/schema.prisma');
   assert.ok(/model Expense \{/.test(schema) && /model ExpenseCategory \{/.test(schema) && /expenseId\s+String\?/.test(schema));
+});
+
+test('purchase cost is a weighted average, and a price-less purchase leaves it alone', () => {
+  assert.equal(averageCost({ stock: 10, cost: 60, quantity: 10, unitCost: 70 }), 65);
+  assert.equal(averageCost({ stock: 0, cost: 60, quantity: 5, unitCost: 70 }), 70); // nothing on the shelf
+  assert.equal(averageCost({ stock: 8, cost: 0, quantity: 5, unitCost: 70 }), 70); // no cost recorded yet
+  assert.equal(averageCost({ stock: 3, cost: '10.00', quantity: 3, unitCost: 10.01 }), 10.01); // half a paisa rounds up
+  for (const unitCost of [undefined, 0]) assert.equal(averageCost({ stock: 10, cost: 60, quantity: 1, unitCost }), null);
+});
+
+test('reversing a purchase takes it back out of the average', () => {
+  assert.equal(costAfterReversal({ stock: 20, cost: 65, quantity: 10, unitCost: 70 }), 60);
+  assert.equal(costAfterReversal({ stock: 10, cost: 65, quantity: 10, unitCost: 70 }), null); // nothing left
+  assert.equal(costAfterReversal({ stock: 18, cost: 3030, quantity: 10, unitCost: 6000 }), null); // sales since: meaningless
+});
+
+test('fixing a purchase is owner-only, transactional and tenant-scoped', () => {
+  assert.ok(read('src/app/api/expenses/[id]/reverse/route.js').includes('requireApi(request, P.EXPENSES_PURGE)'));
+  const src = read('src/modules/inventory/service.js');
+  const fn = src.slice(src.indexOf('export async function reversePurchase'));
+  assert.ok(fn.includes('prisma.$transaction'));
+  assert.ok(fn.includes('where: { id: expenseId, tenantId: auth.tenantId, voidedAt: null }'));
 });

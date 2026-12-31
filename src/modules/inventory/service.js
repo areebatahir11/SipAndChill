@@ -3,7 +3,7 @@ import { HttpError } from '@/lib/http';
 import { isUniqueViolation } from '@/lib/db/errors';
 import { audit } from '@/modules/auth/audit';
 import { businessDay } from '@/lib/orders/dates.mjs';
-import { fromMinor, purchaseTotals } from '@/lib/expenses.mjs';
+import { averageCost, costAfterReversal, decimalToMinor, fromMinor, purchaseTotals } from '@/lib/expenses.mjs';
 import { stockPurchaseCategory } from '@/modules/expenses/service';
 
 const DUPLICATE = new HttpError(409, 'An item with this name already exists.', 'DUPLICATE');
@@ -145,9 +145,10 @@ export async function recordMovement(auth, id, { type, quantity, unitCost, note,
     if (after < 0) throw new HttpError(400, `Not enough stock. Only ${before} ${item.unit} available.`, 'INSUFFICIENT_STOCK');
     if (delta === 0) throw new HttpError(400, 'Counted stock matches the system. Nothing to adjust.', 'NO_CHANGE');
 
+    const newCost = type === 'PURCHASE' ? averageCost({ stock: before, cost: item.costPerUnit, quantity, unitCost }) : null;
     const applied = await tx.ingredient.updateMany({
       where: { id, tenantId: auth.tenantId, stock: item.stock },
-      data: { stock: after, ...(type === 'PURCHASE' && unitCost !== undefined ? { costPerUnit: unitCost } : {}) },
+      data: { stock: after, ...(newCost !== null ? { costPerUnit: newCost } : {}) },
     });
     if (applied.count === 0) throw new HttpError(409, 'Stock changed while you were editing. Please try again.', 'CONFLICT');
 
@@ -207,9 +208,10 @@ export async function recordPurchase(auth, { supplierId, invoiceNo, businessDate
     });
     for (const [line, item] of found) {
       const after = Math.round((Number(item.stock) + line.quantity) * 1000) / 1000;
+      const newCost = averageCost({ stock: item.stock, cost: item.costPerUnit, quantity: line.quantity, unitCost: line.unitCost });
       const applied = await tx.ingredient.updateMany({
         where: { id: item.id, tenantId: auth.tenantId, stock: item.stock },
-        data: { stock: after, ...(line.unitCost > 0 ? { costPerUnit: line.unitCost } : {}) },
+        data: { stock: after, ...(newCost !== null ? { costPerUnit: newCost } : {}) },
       });
       if (applied.count === 0) throw new HttpError(409, `Stock of ${item.name} changed while you were editing. Please try again.`, 'CONFLICT');
       await tx.stockMovement.create({
@@ -224,4 +226,76 @@ export async function recordPurchase(auth, { supplierId, invoiceNo, businessDate
 
   await audit({ tenantId: auth.tenantId, userId: auth.user.id, action: 'inventory.purchase_recorded', entity: 'Expense', entityId: expense.id, metadata: { items: names, amountPaid: fromMinor(paidMinor), method, invoiceNo } });
   return { expenseId: expense.id, items: items.length, amountPaid: Number(fromMinor(paidMinor)) };
+}
+
+/**
+ * Fixes a wrong stock purchase (Business Owner only). Nothing is deleted: the wrong expense is voided with the reason.
+ *   REVERSE: its stock is taken out again with a PURCHASE_REVERSAL movement. Refused if less than that quantity is left.
+ *   AMOUNT:  stock stays; a new expense with the correct amount replaces the voided one and takes over its stock links.
+ * One transaction: stock and money change together or not at all.
+ * `amount` is integer paisa.
+ */
+export async function reversePurchase(auth, expenseId, { mode, reason, amount }) {
+  const result = await prisma.$transaction(async (tx) => {
+    const row = await tx.expense.findFirst({ where: { id: expenseId, tenantId: auth.tenantId } });
+    if (!row) throw new HttpError(404, 'Expense not found.', 'NOT_FOUND');
+    if (row.source !== 'STOCK_PURCHASE') throw new HttpError(400, 'This is not a stock purchase. Use Void instead.', 'NOT_A_PURCHASE');
+    if (row.voidedAt) throw new HttpError(409, 'This purchase was already reversed or corrected.', 'CONFLICT');
+    if (mode === 'AMOUNT' && decimalToMinor(row.amount) === amount) throw new HttpError(400, 'That is already the recorded amount.', 'NO_CHANGE');
+
+    // Conditional update first: two people fixing the same purchase cannot both continue.
+    const voided = await tx.expense.updateMany({
+      where: { id: expenseId, tenantId: auth.tenantId, voidedAt: null },
+      data: { voidedAt: new Date(), voidedById: auth.user.id, voidReason: `${mode === 'REVERSE' ? 'Reversed' : 'Amount corrected'}: ${reason}` },
+    });
+    if (voided.count === 0) throw new HttpError(409, 'This purchase was already reversed or corrected.', 'CONFLICT');
+
+    if (mode === 'AMOUNT') {
+      const { categoryId, businessDate, method, supplierId, note } = row;
+      const created = await tx.expense.create({
+        data: { tenantId: auth.tenantId, categoryId, businessDate, method, supplierId, note, source: 'STOCK_PURCHASE', amount: fromMinor(amount), createdById: auth.user.id },
+      });
+      await tx.stockMovement.updateMany({ where: { tenantId: auth.tenantId, expenseId }, data: { expenseId: created.id } });
+      return { newExpenseId: created.id };
+    }
+
+    const lines = await tx.stockMovement.findMany({ where: { tenantId: auth.tenantId, expenseId, type: 'PURCHASE' }, orderBy: { ingredientId: 'asc' } });
+    if (lines.length === 0) throw new HttpError(400, 'No stock is linked to this purchase. Correct the amount instead.', 'NO_STOCK_LINES');
+
+    for (const line of lines) {
+      const item = await findItem(auth.tenantId, line.ingredientId, tx);
+      const quantity = Number(line.quantity);
+      const after = Math.round((Number(item.stock) - quantity) * 1000) / 1000;
+      if (after < 0) {
+        throw new HttpError(409, `Some of this stock is already used: ${item.name} has ${Number(item.stock)} ${item.unit} left, the purchase added ${quantity}. Choose "Correct the amount only" instead.`, 'STOCK_USED');
+      }
+      let cost = null;
+      if (Number(line.unitCost) > 0) {
+        cost = costAfterReversal({ stock: item.stock, cost: item.costPerUnit, quantity, unitCost: line.unitCost });
+        if (cost === null) {
+          // Cannot be worked out: fall back to the price of the latest purchase that still counts.
+          const previous = await tx.stockMovement.findFirst({
+            where: { tenantId: auth.tenantId, ingredientId: item.id, type: 'PURCHASE', unitCost: { gt: 0 }, OR: [{ expenseId: null }, { expense: { voidedAt: null } }] },
+            orderBy: { createdAt: 'desc' },
+          });
+          cost = previous ? Number(previous.unitCost) : null;
+        }
+      }
+      const applied = await tx.ingredient.updateMany({
+        where: { id: item.id, tenantId: auth.tenantId, stock: item.stock },
+        data: { stock: after, ...(cost !== null ? { costPerUnit: cost } : {}) },
+      });
+      if (applied.count === 0) throw new HttpError(409, `Stock of ${item.name} changed while you were editing. Please try again.`, 'CONFLICT');
+      await tx.stockMovement.create({
+        data: { tenantId: auth.tenantId, ingredientId: item.id, type: 'PURCHASE_REVERSAL', quantity: -quantity, unitCost: line.unitCost, note: reason, userId: auth.user.id, expenseId },
+      });
+    }
+    return {};
+  }, { maxWait: 5000, timeout: 15000 });
+
+  await audit({
+    tenantId: auth.tenantId, userId: auth.user.id, action: mode === 'REVERSE' ? 'inventory.purchase_reversed' : 'expense.purchase_amount_corrected', entity: 'Expense', entityId: expenseId,
+    metadata: { reason, ...(mode === 'AMOUNT' ? { amount: fromMinor(amount), newExpenseId: result.newExpenseId } : {}) },
+  });
+  return { mode, ...result };
 }

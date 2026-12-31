@@ -46,6 +46,35 @@ export function purchaseTotals(lines) {
   return { lines: priced, totalMinor };
 }
 
+/**
+ * Weighted average cost per unit after buying `quantity` at `unitCost`, rounded to the paisa.
+ * null = no price was entered, so the current cost must stay as it is.
+ * With nothing on the shelf, or no cost recorded yet, the new price is the cost.
+ */
+export function averageCost({ stock, cost, quantity, unitCost }) {
+  if (!(Number(unitCost) > 0)) return null;
+  if (!(Number(stock) > 0) || !(Number(cost) > 0)) return Number(unitCost);
+  const have = BigInt(Math.round(Number(stock) * 1000));
+  const bought = BigInt(Math.round(Number(quantity) * 1000));
+  const total = have * BigInt(decimalToMinor(cost)) + bought * BigInt(decimalToMinor(unitCost));
+  const units = have + bought;
+  return Number((total + units / 2n) / units) / 100;
+}
+
+/**
+ * The average with one purchase taken out again. `stock` is what is on the shelf BEFORE the removal.
+ * null = it cannot be worked out (nothing left, or sales since make the result meaningless).
+ */
+export function costAfterReversal({ stock, cost, quantity, unitCost }) {
+  if (!(Number(unitCost) > 0)) return null;
+  const have = BigInt(Math.round(Number(stock) * 1000));
+  const removed = BigInt(Math.round(Number(quantity) * 1000));
+  const left = have - removed;
+  const value = have * BigInt(decimalToMinor(cost)) - removed * BigInt(decimalToMinor(unitCost));
+  if (left <= 0n || value <= 0n) return null;
+  return Number((value + left / 2n) / left) / 100;
+}
+
 /** Money received minus money spent, in paisa-exact arithmetic. Can be negative (spent more than received). */
 export function leftAfterSpending(receivedMinor, spentMinor) {
   return receivedMinor - spentMinor;

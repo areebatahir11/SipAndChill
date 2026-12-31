@@ -10,6 +10,7 @@ import { PERMISSIONS as P } from '@/lib/permissions/codes.mjs';
 import ExpenseFormDialog from './ExpenseFormDialog';
 import VoidExpenseDialog from './VoidExpenseDialog';
 import PurgeExpenseDialog from './PurgeExpenseDialog';
+import ReversePurchaseDialog from './ReversePurchaseDialog';
 import CategoriesDialog from './CategoriesDialog';
 
 export default function ExpensesManager({ data, categories, suppliers, view, rangeError, children }) {
@@ -79,6 +80,7 @@ export default function ExpensesManager({ data, categories, suppliers, view, ran
             <Td className="whitespace-nowrap">{e.createdByName || '—'}</Td>
             <Td className="text-right">
               {canManage && !e.voided && e.source === 'MANUAL' && <Button size="sm" variant="danger" onClick={() => setDialog({ type: 'void', expense: e })}>Void</Button>}
+              {canPurge && !e.voided && e.source === 'STOCK_PURCHASE' && <Button size="sm" variant="danger" onClick={() => setDialog({ type: 'reverse', expense: e })}>Reverse purchase</Button>}
               {e.voided && <Pill tone="off">Voided</Pill>}
               {e.voided && canPurge && e.source === 'MANUAL' && <Button size="sm" variant="danger" className="ml-2" onClick={() => setDialog({ type: 'purge', expense: e })}>Delete…</Button>}
             </Td>
@@ -109,6 +111,7 @@ export default function ExpensesManager({ data, categories, suppliers, view, ran
 
       {dialog?.type === 'form' && <ExpenseFormDialog categories={categories} suppliers={suppliers} onSaved={saved} onClose={close} />}
       {dialog?.type === 'void' && <VoidExpenseDialog expense={dialog.expense} onSaved={saved} onClose={close} />}
+      {dialog?.type === 'reverse' && <ReversePurchaseDialog expense={dialog.expense} onSaved={saved} onClose={close} />}
       {dialog?.type === 'purge' && <PurgeExpenseDialog expense={dialog.expense} onSaved={saved} onClose={close} />}
       {dialog?.type === 'categories' && <CategoriesDialog categories={categories} onChanged={() => router.refresh()} onClose={close} />}
     </>
