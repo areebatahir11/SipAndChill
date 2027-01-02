@@ -13,10 +13,13 @@ async function salesWindow(tenantId, start, end) {
   const a = await prisma.order.aggregate({
     where: { tenantId, status: 'COMPLETED', createdAt: { gte: start, lt: end } },
     _count: { _all: true },
-    _sum: { total: true, amountPaid: true },
+    _sum: { total: true, amountPaid: true, subtotal: true, discount: true, specialDiscount: true },
   });
   const orders = a._count._all, sales = n(a._sum.total), received = n(a._sum.amountPaid);
-  return { orders, sales, received, unpaid: Math.round((sales - received) * 100) / 100, average: orders ? Math.round((sales / orders) * 100) / 100 : 0 };
+  // `discount` holds menu offer + special together; the special part is also saved on its own, so the rest is the menu offer.
+  const subtotal = n(a._sum.subtotal), discount = n(a._sum.discount), specialDiscount = n(a._sum.specialDiscount);
+  const menuDiscount = Math.round((discount - specialDiscount) * 100) / 100;
+  return { orders, subtotal, discount, menuDiscount, specialDiscount, sales, received, unpaid: Math.round((sales - received) * 100) / 100, average: orders ? Math.round((sales / orders) * 100) / 100 : 0 };
 }
 
 /**
@@ -27,6 +30,7 @@ async function salesWindow(tenantId, start, end) {
  *   received = money actually applied to those orders, any method (never includes change)
  *   byMethod = the same money split by how it was paid (cash / JazzCash / Easypaisa / bank). Cash here is what belongs in the drawer.
  *   unpaid   = sales - received
+ *   sales    = subtotal (before discount) - menuDiscount - specialDiscount
  */
 export async function getDashboard(tenantId, range, { includeExpenses = false } = {}) {
   const bucket = bucketFor(range.days);

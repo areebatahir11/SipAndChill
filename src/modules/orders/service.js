@@ -200,6 +200,7 @@ export async function createOrder(auth, { clientRequestId, items, payments = [],
           tenantId: auth.tenantId, orderNo, businessDate, dailyNo, createdAt: now, clientRequestId,
           status: 'COMPLETED', paymentStatus: pay.status,
           subtotal: fromMinor(calc.subtotalMinor), discount: fromMinor(calc.discountMinor), discountLabel: calc.discountMinor > 0 ? combinedDiscountLabel(offers.label, appliedManualMinor > 0, manualDiscountPercentH > 0 ? percentDiscountLabel(manualDiscountPercentH) : undefined) : null, total: fromMinor(calc.totalMinor),
+          specialDiscount: fromMinor(appliedManualMinor), // kept separately for the Sales Summary; already included in `discount`
           amountPaid: fromMinor(pay.paidMinor),
           cashierId: auth.user.id, cashierName: auth.user.name,
           items: { create: calc.items.map((i) => ({ tenantId: auth.tenantId, productId: i.productId, name: byId.get(i.productId).name, unitPrice: fromMinor(i.unitPriceMinor), quantity: i.quantity, lineTotal: fromMinor(i.lineTotalMinor) })) },
@@ -388,6 +389,7 @@ export async function addPayment(auth, id, payments, { percentH = 0, amountMinor
         amountPaid: fromMinor(pay.paidMinor), paymentStatus: pay.status,
         ...(discountMinor > 0 ? {
           total: fromMinor(total),
+          specialDiscount: fromMinor(discountMinor),
           discount: fromMinor(toMinor(dec(o.discount)) + discountMinor),
           discountLabel: combinedDiscountLabel(o.discountLabel, true, percentH > 0 ? percentDiscountLabel(percentH) : undefined),
         } : {}),

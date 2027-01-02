@@ -38,6 +38,25 @@ export default function Dashboard({ data: d, rangeError }) {
         </section>
       )}
 
+      {d.current.discount > 0 && (
+        <Card className="mb-6">
+          <h2 className="mb-3 text-xl font-bold">Discounts given</h2>
+          <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ['Sales before discount', money(d.current.subtotal)],
+              ['Menu discount', `− ${money(d.current.menuDiscount)}`],
+              ['Special discount', `− ${money(d.current.specialDiscount)}`],
+              ['Total sales after discount', money(d.current.sales)],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-blush px-4 py-3">
+                <dt className="text-[13px] font-semibold text-graphite">{label}</dt>
+                <dd className="font-display text-2xl font-extrabold tracking-tight">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      )}
+
       {d.current.received > 0 && (
         <Card className="mb-6">
           <h2 className="mb-3 text-xl font-bold">How customers paid</h2>
